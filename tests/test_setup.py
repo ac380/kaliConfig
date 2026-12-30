@@ -83,12 +83,27 @@ class Installer(unittest.TestCase):
             patch.object(s, "run") as run,
             patch.object(s.subprocess, "check_output", return_value="abcdef123456789"),
         ):
-            self.assertEqual(s.install_obsidian(), "abcdef123456")
+            self.assertEqual(s.install_flatpak(s.TOOLS["obsidian"]), "abcdef123456")
             self.assertEqual(run.call_count, 2)
             for call in run.call_args_list:
                 self.assertIn("--user", call.args)
             self.assertIn("--or-update", run.call_args.args)
             self.assertIn("app/md.obsidian.Obsidian", run.call_args.args)
+
+    def test_flatpak_commit_verification(self):
+        commit = "a" * 64
+        app = [*s.TOOLS["obsidian"], commit]
+        with (
+            patch.object(s, "run") as run,
+            patch.object(
+                s.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)
+            ),
+            patch.object(s.subprocess, "check_output", side_effect=[commit, "b" * 64]),
+        ):
+            self.assertEqual(s.install_flatpak(app), commit[:12])
+            self.assertIn("--commit=" + commit, run.call_args.args)
+            with self.assertRaisesRegex(SystemExit, "commit mismatch"):
+                s.install_flatpak(app)
 
     def test_cli(self):
         def run(*args):

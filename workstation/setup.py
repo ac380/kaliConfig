@@ -10,6 +10,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import catalog
 from display import banner, dashboard, tint
 
 HERE = Path(__file__).resolve().parent
@@ -19,7 +20,8 @@ BIN = HOME / ".local/bin"
 BASE = "ca-certificates python3-venv git tmux zsh curl unzip".split()
 KALI_GUI = "i3-wm i3blocks i3status rofi xfce4-terminal thunar dunst x11-xserver-utils fonts-dejavu-core".split()
 OBSIDIAN = "md.obsidian.Obsidian"
-CATALOG = json.loads((HERE / "catalog.json").read_text())
+CATALOG = json.loads(catalog.PATH.read_text())
+catalog.validate(CATALOG)
 TOOLS = {app[0]: app for apps in CATALOG.values() for app in apps}
 TIME = "mcp-server-time"
 
@@ -50,7 +52,7 @@ def run(*cmd):
 
 
 def install_app(app):
-    package, _, method, command, _, _ = app
+    package, _, method, command, _, _ = app[:6]
     directory = DATA / "envs" / package
     python = directory / "bin/python"
     link = BIN / command
@@ -62,7 +64,16 @@ def install_app(app):
     if not python.exists():
         run(sys.executable, "-m", "venv", directory)
     flags = ["--no-binary", package] if method == "source" else []
-    run(python, "-m", "pip", "install", "--quiet", "--upgrade", *flags, package)
+    run(
+        python,
+        "-m",
+        "pip",
+        "install",
+        "--quiet",
+        "--upgrade",
+        *flags,
+        catalog.spec(app),
+    )
     run(python, "-m", "pip", "check")
     if not os.access(target, os.X_OK):
         raise SystemExit(f"Missing executable {target}")
@@ -89,7 +100,9 @@ def create(path, content):
         print(f"  Keeping {path}")
 
 
-def install_obsidian():
+def install_flatpak(row):
+    app = OBSIDIAN if row[0] == "obsidian" else row[0]
+    commit = catalog.pin(row)
     run(
         "flatpak",
         "remote-add",
@@ -98,18 +111,21 @@ def install_obsidian():
         "flathub",
         "https://flathub.org/repo/flathub.flatpakrepo",
     )
-    run(
-        "flatpak",
-        "install",
-        "--user",
-        "--noninteractive",
-        "--or-update",
-        "flathub",
-        "app/" + OBSIDIAN,
-    )
-    return subprocess.check_output(
-        ["flatpak", "info", "--user", "--show-commit", OBSIDIAN], text=True
-    ).strip()[:12]
+    flags = ["--user", "--noninteractive"]
+    if commit:
+        if subprocess.run(
+            ["flatpak", "info", "--user", app], capture_output=True
+        ).returncode:
+            run("flatpak", "install", *flags, "flathub", "app/" + app)
+        run("flatpak", "update", *flags, "--commit=" + commit, "app/" + app)
+    else:
+        run("flatpak", "install", *flags, "--or-update", "flathub", "app/" + app)
+    actual = subprocess.check_output(
+        ["flatpak", "info", "--user", "--show-commit", app], text=True
+    ).strip()
+    if commit and actual != commit:
+        raise SystemExit(f"Flatpak commit mismatch for {app}")
+    return actual[:12]
 
 
 def configure(mode, mcp, distro):
@@ -152,7 +168,7 @@ def publish(profile, versions):
     for section, apps in CATALOG.items():
         rows = [
             f"  {command:18} {desc}  ·  {example}"
-            for key, _, _, command, desc, example in apps
+            for key, _, _, command, desc, example, *_ in apps
             if key in versions
         ]
         if rows:
@@ -228,7 +244,12 @@ def select(mode, sections, tools, mcp, distro):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    if len(sys.argv) > 1 and sys.argv[1] in ("add", "pin", "unpin"):
+        return catalog.edit(sys.argv[1:], CATALOG, TOOLS, page)
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        epilog="Manage apps with ./install.sh add --help, pin APP VERSION or unpin APP.",
+    )
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument(
         "--server", "--headless", dest="mode", action="store_const", const="server"
@@ -284,13 +305,19 @@ def main():
         packages.append("xdg-utils")
         if distro == "kali":
             packages.extend(KALI_GUI)
-    if "obsidian" in selected:
+    if any(TOOLS[k][2] == "flatpak" for k in selected):
         packages.extend(["flatpak", "xdg-desktop-portal-gtk"])
-    packages += [key for key in selected if TOOLS[key][2] == "apt"]
+    packages = list(
+        dict.fromkeys(packages + [k for k in selected if TOOLS[k][2] == "apt"])
+    )
+    packages = [
+        catalog.spec(TOOLS[k]) if k in selected and TOOLS[k][2] == "apt" else k
+        for k in packages
+    ]
     print(tint(f"\n  {mode}  ·  Bash / Zsh / tmux / library"))
     print("  apt     " + " ".join(packages))
     for method in ("source", "pypi", "flatpak"):
-        names = [k for k in selected if TOOLS[k][2] == method]
+        names = [catalog.spec(TOOLS[k]) for k in selected if TOOLS[k][2] == method]
         if names:
             print(f"  {method:8}" + " ".join(names))
     cleanup = duplicates(selected) if distro == "kali" else []
@@ -349,11 +376,14 @@ def main():
         elif key == "Remove duplicates":
             run("sudo", "dpkg", "--no-act", "--remove", *cleanup)
             run("sudo", "dpkg", "--remove", *cleanup)
-        elif key == "obsidian":
-            versions[key] = install_obsidian()
+        elif TOOLS[key][2] == "flatpak":
+            versions[key] = install_flatpak(TOOLS[key])
         elif TOOLS[key][2] == "apt":
             versions[key] = apt_version(key)
-            if not versions[key]:
+            if not versions[key] or catalog.pin(TOOLS[key]) not in (
+                None,
+                versions[key],
+            ):
                 raise SystemExit(f"Could not verify {key}")
         else:
             versions[key] = install_app(TOOLS[key])
