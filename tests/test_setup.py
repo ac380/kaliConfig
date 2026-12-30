@@ -126,6 +126,7 @@ class Installer(unittest.TestCase):
                 patch.object(os, "geteuid", return_value=1000),
                 patch.object(s, "virtualization", return_value="vm"),
                 patch.object(s.desktop, "appearance"),
+                patch.object(s.protection, "install", return_value="1.5.32"),
                 patch.object(s, "apt_version", return_value="1"),
                 patch.object(
                     s,

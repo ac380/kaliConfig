@@ -151,7 +151,10 @@ class Progress:
                 authenticate()
                 state["phase"] = "Installing"
                 self.thread.start()
-                if self.perform("Packages", lambda: worker("Packages")):
+                if all(
+                    self.perform(key, lambda key=key: worker(key))
+                    for key in state["groups"]["System"]
+                ):
                     with concurrent.futures.ThreadPoolExecutor(
                         max_workers=jobs
                     ) as pool:

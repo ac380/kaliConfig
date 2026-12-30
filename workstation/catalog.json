@@ -1,6 +1,16 @@
 {
   "Terminal": [
     {
+      "package": "safe-chain",
+      "origin": "both",
+      "method": "github-release",
+      "repo": "AikidoSec/safe-chain",
+      "asset": "safe-chain-linux-x64",
+      "asset_arm64": "safe-chain-linux-arm64",
+      "description": "Screen supported package downloads with Aikido Safe Chain",
+      "example": "pip safe-chain-verify"
+    },
+    {
       "package": "fzf",
       "origin": "both",
       "method": "apt",

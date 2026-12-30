@@ -79,6 +79,23 @@ Kali desktop mode always adds the alternate i3 session, i3blocks, Rofi, Thunar a
 
 Every run includes the base packages, shell settings and library. Selections are additive. Omitting an app leaves it installed. Use `--yes` to skip installer questions. Sudo may still prompt.
 
+## Package protection
+
+Desktop, server and WSL installs and updates include [Aikido Safe Chain](https://github.com/AikidoSec/safe-chain), even with a single app selected. After apt, the installer verifies the SHA-256 digest of the official Linux x64 or ARM64 release, runs Safe Chain's per-user shell setup and checks the wrapper before starting parallel app installs. The `safe-chain` entry in [catalog.json](workstation/catalog.json) is required. Add a `tag` there to pin a release.
+
+Open a new Bash or Zsh terminal and check the integration.
+
+```sh
+safe-chain --version
+pip safe-chain-verify
+```
+
+Safe Chain wraps supported package managers, including pip, npm and uv. It uses a local proxy and Aikido's threat feeds to screen supported registry downloads. The installer invokes Safe Chain explicitly for pip installs inside each Python environment, including dependencies of GitHub Python builds, with a 48-hour minimum package age. Recent exact pins may be unavailable until they age past that window.
+
+Verification checks the wrapper. It does not test access to every threat feed. If the proxy or a feed fails, check `~/.local/share/kaliconfig/install.log` and network access before retrying. The installer never retries a failed protected pip install through plain pip.
+
+This protection does not cover apt, Flatpak, Go modules, the contents of GitHub repositories or binaries, or arbitrary commands. No application sandbox is installed. Safe Chain's own `safe-chain teardown` removes its shell hooks. A subsequent kaliConfig install or update sets them up again.
+
 ## Progress, background jobs and failures
 
 An interactive install uses a dedicated tmux session after confirmation. The first run may install tmux in the current terminal. Enter your sudo password in the session, then press **Ctrl+B**, release both keys and press **D** to detach. Closing the terminal also leaves the job running while the host and user session stay alive.

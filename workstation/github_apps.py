@@ -15,6 +15,8 @@ from pathlib import Path
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
+import protection
+
 SOURCE = "github-source"
 RELEASE = "github-release"
 FIELDS = {
@@ -153,7 +155,7 @@ def release(app, output, work):
     return tag
 
 
-def build(app, output, work, run):
+def build(app, output, work, run, bin_dir):
     src = work / "source"
     ref = "refs/tags/" + app["tag"] if "tag" in app else app.get("commit", "HEAD")
     git = ["git", "-C", src]
@@ -176,7 +178,7 @@ def build(app, output, work, run):
         env = output.parent.parent / "venv"
         run(sys.executable, "-m", "venv", env)
         python = env / "bin/python"
-        run(python, "-m", "pip", "install", src)
+        protection.pip_install(run, bin_dir, python, src)
         run(python, "-m", "pip", "check")
         entry = env / "bin" / output.name
         if not entry.is_file() or entry.is_symlink():
@@ -213,7 +215,7 @@ def install(row, data, bin_dir, run):
             if method == RELEASE:
                 version = release(app, output, work)
             else:
-                version = build(app, output, work, run)
+                version = build(app, output, work, run, bin_dir)
             run(output, "--help")
         pending = link.parent / ("." + dest.name)
         pending.symlink_to(output)

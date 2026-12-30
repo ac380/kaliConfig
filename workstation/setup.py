@@ -13,6 +13,7 @@ from pathlib import Path
 
 import catalog
 import github_apps
+import protection
 import gnome_menu
 import jobs
 import updates
@@ -24,7 +25,7 @@ HERE = Path(__file__).resolve().parent
 HOME = Path.home()
 DATA = HOME / ".local/share/kaliconfig"
 BIN = HOME / ".local/bin"
-BASE = "ca-certificates python3-venv git tmux zsh curl unzip".split()
+BASE = "ca-certificates python3-venv python3-pip git tmux zsh curl unzip".split()
 KALI_GUI = "i3-wm i3blocks i3status rofi xfce4-terminal thunar dunst x11-xserver-utils fonts-dejavu-core".split()
 OBSIDIAN = "md.obsidian.Obsidian"
 CATALOG = catalog.load()
@@ -59,10 +60,12 @@ def detect(env, manager):
     return "server"
 
 
-def run(*cmd, cwd=None):
+def run(*cmd, cwd=None, env=None):
     with (DATA / "install.log").open("a") as log:
         print(shlex.join(map(str, cmd)), file=log, flush=True)
-        subprocess.run(cmd, cwd=cwd, check=True, stdout=log, stderr=subprocess.STDOUT)
+        subprocess.run(
+            cmd, cwd=cwd, env=env, check=True, stdout=log, stderr=subprocess.STDOUT
+        )
 
 
 def install_app(app):
@@ -78,11 +81,10 @@ def install_app(app):
     if not python.exists():
         run(sys.executable, "-m", "venv", directory)
     flags = ["--no-binary", package] if method == "source" else []
-    run(
+    protection.pip_install(
+        run,
+        BIN,
         python,
-        "-m",
-        "pip",
-        "install",
         "--quiet",
         "--upgrade",
         *flags,
@@ -403,6 +405,16 @@ def main():
                 raise SystemExit("Invalid section")
             args.section = [options[i] for i in choice]
     groups = select(mode, args.section, args.tools, args.mcp, distro)
+    # Safe Chain is a prerequisite even for a single tool or an older saved profile.
+    if protection.KEY not in TOOLS:
+        raise SystemExit(
+            "Required safe-chain entry missing from workstation/catalog.json"
+        )
+    protection.check(TOOLS[protection.KEY])
+    groups = {
+        name: [k for k in keys if k != protection.KEY] for name, keys in groups.items()
+    }
+    groups = {name: keys for name, keys in groups.items() if keys}
     selected = [key for items in groups.values() for key in items]
     packages = BASE.copy()
     if any(
@@ -427,6 +439,11 @@ def main():
         for k in packages
     ]
     print(tint(f"\n  {mode}  ·  Bash / Zsh / tmux / library"))
+    print(
+        "  Protection  "
+        + catalog.spec(TOOLS[protection.KEY])
+        + " · shell setup and installer pip"
+    )
     print("  apt     " + " ".join(packages))
     for method in ("source", "pypi", "flatpak", *github_apps.FIELDS):
         names = [catalog.spec(TOOLS[k]) for k in selected if TOOLS[k][2] == method]
@@ -489,7 +506,11 @@ def main():
     BIN.mkdir(parents=True, exist_ok=True)
     state = DATA / "versions.json"
     versions = json.loads(state.read_text()) if state.exists() else {}
-    tasks = {"System": ["Packages"], **groups, "Workspace": ["Settings", "Library"]}
+    tasks = {
+        "System": ["Packages", protection.KEY],
+        **groups,
+        "Workspace": ["Settings", "Library"],
+    }
     if mode == "desktop" and not args.no_theme:
         tasks["Workspace"].append("Appearance")
     if cleanup and args.replace_kali:
@@ -532,6 +553,10 @@ def main():
                             run(*install, package)
                         except subprocess.CalledProcessError as exc:
                             apt_errors[package.split("=")[0]] = exc
+        elif key == protection.KEY:
+            versions[key] = protection.install(
+                TOOLS[key], DATA, BIN, run, github_apps.release
+            )
         elif key == "Settings":
             configure(mode, TIME in progress.state["done"], distro)
         elif key == "Library":
