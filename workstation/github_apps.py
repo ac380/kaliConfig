@@ -19,7 +19,7 @@ SOURCE = "github-source"
 RELEASE = "github-release"
 FIELDS = {
     SOURCE: {"repo", "tag", "commit", "build", "target"},
-    RELEASE: {"repo", "tag", "asset", "sha256"},
+    RELEASE: {"repo", "tag", "asset", "asset_arm64", "member", "sha256"},
 }
 
 
@@ -49,6 +49,13 @@ def validate(app):
         ):
             raise SystemExit("Go target must be a relative path such as ./cmd/app")
     else:
+        if "asset_arm64" in app:
+            validate(
+                {
+                    **{k: v for k, v in app.items() if k != "asset_arm64"},
+                    "asset": app["asset_arm64"],
+                }
+            )
         asset = app.get("asset", "")
         for field in ("tag", "version", "arch", "goarch"):
             asset = asset.replace("{" + field + "}", "x")
@@ -58,18 +65,36 @@ def validate(app):
             raise SystemExit("Expected a 64-character lowercase sha256")
 
 
+def architecture():
+    machine = platform.machine().lower()
+    return {"arm64": "aarch64", "amd64": "x86_64"}.get(machine, machine)
+
+
+def asset_template(app):
+    return (
+        app.get("asset_arm64", app["asset"])
+        if architecture() == "aarch64"
+        else app["asset"]
+    )
+
+
 def asset_name(template, tag):
-    arch = platform.machine()
+    arch = architecture()
     goarch = {"x86_64": "amd64", "aarch64": "arm64"}.get(arch, arch)
     return template.format(
         tag=tag, version=tag.removeprefix("v"), arch=arch, goarch=goarch
     )
 
 
-def copy_binary(archive, name, output):
+def copy_binary(archive, name, output, suffix=None):
     # Never extract paths or links supplied by an archive.
     def choose(entries):
-        matches = [item for path, item in entries if Path(path).name == output.name]
+        matches = [
+            item
+            for path, item in entries
+            if Path(path).name == output.name
+            and (not suffix or ("/" + path).endswith("/" + suffix))
+        ]
         if len(matches) != 1:
             raise SystemExit(
                 f"Expected exactly one regular file named {output.name} in {name}"
@@ -107,7 +132,7 @@ def release(app, output, work):
     tag = metadata["tag_name"]
     if tag != app.get("tag", tag):
         raise SystemExit("Unexpected GitHub release tag")
-    name = asset_name(app["asset"], tag)
+    name = asset_name(asset_template(app), tag)
     asset = next((a for a in metadata["assets"] if a["name"] == name), None)
     if not asset:
         raise SystemExit(f"No release asset {name} in {repo} {tag}")
@@ -124,7 +149,7 @@ def release(app, output, work):
             dst.write(chunk)
     if checksum.hexdigest() != expected:
         raise SystemExit(f"SHA-256 mismatch for {name}")
-    copy_binary(archive, name, output)
+    copy_binary(archive, name, output, app.get("member"))
     return tag
 
 

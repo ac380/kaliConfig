@@ -34,7 +34,7 @@ Run the installer as your regular user. It shows the plan before making changes 
 ./install.sh --server --dry-run
 ```
 
-The installer shows the distribution, architecture and virtual environment when detectable. A display manager, X11 or Wayland suggests Desktop. SSH and WSL suggest Server even with display forwarding. Enter accepts the suggestion. Choose sections by number, then review the plan before installing. Use `NO_COLOR=1` for line-by-line output.
+The installer shows the distribution, architecture and virtual environment when detectable. A display manager, X11 or Wayland suggests Desktop. SSH suggests Server even with display forwarding. WSL always uses Server. Enter accepts the suggestion. Choose sections by number, then review the plan before installing. Use `NO_COLOR=1` for line-by-line output.
 
 To browse apps by task or project, generate a local picker from the current catalog and open it in your browser. The picker lets you copy an install command. Regenerate it after changing the catalog.
 
@@ -57,7 +57,7 @@ Press Enter to accept the defaults for your system. Explicit `--section` or `--t
 | Profile | Default setup |
 | --- | --- |
 | Server on all supported distributions | Terminal, Development and Data, including rlwrap and jq. No desktop apps. |
-| Ubuntu and Debian desktop | The same CLI tools plus Obsidian and KeePassXC. Keeps the current desktop. |
+| Ubuntu and Debian desktop | The same CLI tools plus Obsidian, KeePassXC, Fastfetch and the native launcher. Keeps the current desktop environment. |
 | Kali desktop | The same CLI tools and desktop apps plus i3, i3blocks, Rofi, Thunar, Alacritty, Flameshot, Dunst, Fira Code and LibreOffice. |
 
 The shared `Desktop` section installs KeePassXC through apt and Obsidian from Flathub. The installer adds Flathub for the current user, installs or updates Obsidian, and records the Flatpak commit in the library. Sign out and back in if the launcher hasn't appeared yet.
@@ -65,6 +65,48 @@ The shared `Desktop` section installs KeePassXC through apt and Obsidian from Fl
 Kali desktop mode always adds the alternate i3 session, i3blocks, Rofi, Thunar and Dunst. The `Kali` section adds Alacritty, Flameshot, Fira Code and LibreOffice. Select i3 at login to try it. To preview just the shared desktop apps, run `./install.sh --desktop --section Desktop --dry-run`.
 
 Every run includes the base packages, shell settings and library. Selections are additive. Omitting an app leaves it installed. Use `--yes` to skip installer questions. Sudo may still prompt.
+
+## Progress, background jobs and failures
+
+An interactive install uses a dedicated tmux session after confirmation. The first run may install tmux in the current terminal. Enter your sudo password in the session, then press **Ctrl+B**, release both keys and press **D** to detach. Closing the terminal also leaves the job running while the host and user session stay alive.
+
+| Command | Purpose |
+| --- | --- |
+| `./install.sh --attach` | Reconnect to the live dashboard or see the last summary |
+| `./install.sh --status` | Print current tasks and failures without attaching |
+| `./install.sh --background` | Start detached. Attach promptly if the job is waiting for sudo authentication |
+| `./install.sh --foreground` | Run directly in this terminal. This is also the default with `--yes` |
+| `./install.sh --jobs 2` | Limit concurrent app tasks to two. The default is three and the range is one through eight |
+
+The wave and elapsed time refresh while work is running. Bars count completed tasks, including failures. Narrow terminals and `NO_COLOR=1` use plain text. Use `tail -f ~/.local/share/kaliconfig/install.log` to see command output.
+
+APT runs first. If the combined install fails, the installer retries prerequisites together and optional packages individually. Failed prerequisites stop the run. Independent app installs continue after individual errors, and Flatpak operations run one at a time. The installer skips optional Kali package removal on failure. A failed or interrupted installation returns a nonzero status. Check `--status` and rerun the affected selections after resolving the cause. Reattachment cannot resume a rebooted VM or a stopped WSL instance.
+
+### WSL and ARM64
+
+WSL uses the terminal profile even with WSLg. Detection checks the kernel and WSL environment variables. Use a regular user inside the Linux distribution. Native ARM64 hosts use distro packages for their own CPU, and GitHub downloads recognize both `arm64` and `aarch64`. Individual projects must publish compatible assets or support native builds.
+
+## Desktop appearance and launcher
+
+![Tide, Dusk and Orbit wallpaper previews](docs/wallpapers.jpg)
+
+Desktop installs create three 3840 × 2160 wallpapers in `~/Pictures/kaliConfig`. The default is Tide. Choose `--no-theme` during installation to keep your current desktop preferences and browser homepage. To apply a look later, run the command in your logged-in desktop session.
+
+```sh
+./install.sh --desktop --no-theme
+./install.sh --look dusk
+./install.sh --look orbit
+./install.sh --look tide
+./install.sh --restore-appearance
+```
+
+![Native launcher showing the Development category with a sample inventory](docs/launcher.png)
+
+- **Applications** — Search for **kaliConfig · Applications** or run `kcapps` in a new shell. Choose a section to filter the GTK launcher. Click Open to start a GUI app or Help to read a command's help in a terminal. The launcher never runs example text. Desktop installs rebuild its inventory from the catalog and recorded installations. The supplied i3 config binds Super+A to the launcher.
+- **Appearance** — GNOME gets dark styling, Papirus icons, title-bar buttons, fonts, wallpaper and dock sizing where supported. XFCE uses its own theme, window and wallpaper settings. The supplied i3 config loads the selected wallpaper on startup. Existing i3 configs stay intact.
+- **Terminal** — Open **kaliConfig · Night Terminal** for the custom palette. The theme also colors the default GNOME Terminal profile where available. Desktop installs include Fastfetch from GitHub by default. Run `fastfetch` in a new shell for the KC logo.
+- **Firefox** — The theme sets the searchable offline library as the homepage for existing Firefox profiles in the current account. Restart Firefox to see it. On a fresh machine, launch Firefox once to create a profile, close it and rerun `./install.sh --look tide`. A separate Firefox Home shortcut is also available.
+- **Restore** — Close Firefox first. Restore reapplies saved GNOME, XFCE and Firefox preferences and disables the Fastfetch logo. The supplied i3 session returns to its solid background. Apps, wallpaper files, shell integration and launcher entries remain installed.
 
 ## Add apps and pin versions
 
@@ -122,7 +164,7 @@ This example follows the latest stable release of fd, selects the Linux archive 
 
 - Add `"tag": "v10.5.2"` for that exact release. Omit it to use GitHub's latest release on each run. A release must have a published asset. Use a source build to pin a commit.
 - Match the asset filename exactly. For tag `v1.2.3`, `{tag}` includes the v and `{version}` expands to `1.2.3`. Use `{arch}` for `x86_64` or `aarch64`, and `{goarch}` for `amd64` or `arm64`.
-- Supported downloads are a standalone executable, ZIP, tar, tar.gz, tgz, tar.xz or tar.bz2. Archives must contain exactly one regular file whose basename matches `command`, which defaults to `package`.
+- Supported downloads are a standalone executable, ZIP, tar, tar.gz, tgz, tar.xz or tar.bz2. Archives must contain exactly one regular file whose basename matches `command`, which defaults to `package`. Set `member` to a path suffix such as `usr/bin/fastfetch` to disambiguate files. Use `asset_arm64` to override the filename template on ARM64.
 - The installer checks GitHub's SHA-256 asset digest. You can supply an independent `sha256` string of 64 lowercase hex characters, which takes precedence. The download fails if neither digest is available or verification fails. A fixed checksum applies to one asset, so update it when changing releases or architectures.
 
 #### Build from source
@@ -169,4 +211,4 @@ Run the repository checks after editing the catalog.
 python3 -B -m unittest discover -s tests
 ```
 
-The log and index are in `~/.local/share/kaliconfig/`. Setup stops on failure and keeps completed changes. Inspect `install.log` and rerun the same selection. Test on disposable Kali and Ubuntu machines before promoting this branch.
+The log and index are in `~/.local/share/kaliconfig/`. The most recent run summary is in `status.json`. Inspect `install.log` and rerun the same selection. Test on disposable Kali and Ubuntu machines before promoting this branch.

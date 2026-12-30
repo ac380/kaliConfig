@@ -8,11 +8,15 @@ import shlex
 import shutil
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 import catalog
 import github_apps
-from display import banner, dashboard, tint
+import jobs
+import desktop
+import wallpapers
+from display import banner, tint
 
 HERE = Path(__file__).resolve().parent
 HOME = Path.home()
@@ -37,8 +41,16 @@ def virtualization():
     return "unknown"
 
 
+def wsl(env):
+    return bool(
+        env.get("WSL_DISTRO_NAME")
+        or env.get("WSL_INTEROP")
+        or "microsoft" in platform.release().lower()
+    )
+
+
 def detect(env, manager):
-    if env.get("SSH_CONNECTION") or env.get("SSH_TTY") or env.get("WSL_DISTRO_NAME"):
+    if env.get("SSH_CONNECTION") or env.get("SSH_TTY") or wsl(env):
         return "server"
     if manager or env.get("DISPLAY") or env.get("WAYLAND_DISPLAY"):
         return "desktop"
@@ -173,17 +185,17 @@ def publish(profile, versions):
         ]
         if rows:
             lines.extend(["\n" + section, *rows])
-            if profile.endswith("/ desktop"):
-                launcher = (
-                    HOME / ".local/share/applications" / f"kaliconfig-{section}.desktop"
-                )
-                create(
-                    launcher,
-                    "[Desktop Entry]\nType=Application\n"
-                    f"Name=kaliConfig · {section}\nCategories=Utility;\n"
-                    f"Exec=xdg-open {(DATA / 'index.html').as_uri()}#{section}\n"
-                    "Icon=utilities-terminal\n",
-                )
+    if profile.endswith("/ desktop"):
+        groups = {
+            name: [row for row in apps if row[0] in versions]
+            for name, apps in CATALOG.items()
+        }
+        desktop.launcher(
+            HOME, DATA, {name: rows for name, rows in groups.items() if rows}
+        )
+    if (DATA / "theme-enabled").exists():
+        (HOME / "Pictures/kaliConfig").mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(DATA / "index.html", HOME / "Pictures/kaliConfig/index.html")
     (DATA / "menu.txt").write_text("\n".join(lines) + "\n")
     state = DATA / "versions.tmp"
     state.write_text(json.dumps(versions, indent=2))
@@ -266,7 +278,51 @@ def main():
     )
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("-y", "--yes", action="store_true")
+    controls = parser.add_mutually_exclusive_group()
+    controls.add_argument(
+        "--background", action="store_true", help="Start in a detached tmux session"
+    )
+    controls.add_argument(
+        "--foreground", action="store_true", help="Stay in this terminal without tmux"
+    )
+    controls.add_argument(
+        "--attach", action="store_true", help="Reconnect to the live installer"
+    )
+    controls.add_argument(
+        "--status", action="store_true", help="Show active work or the last summary"
+    )
+    parser.add_argument(
+        "--jobs",
+        type=int,
+        choices=range(1, 9),
+        default=3,
+        help="Concurrent independent apps (default 3)",
+    )
+    controls.add_argument(
+        "--restore-appearance",
+        action="store_true",
+        help="Restore saved theme and Firefox preferences",
+    )
+    controls.add_argument(
+        "--look",
+        choices=wallpapers.NAMES,
+        help="Apply a desktop look after installation",
+    )
+    parser.add_argument(
+        "--no-theme",
+        action="store_true",
+        help="Keep current appearance and Firefox homepage",
+    )
     args = parser.parse_args()
+    if args.restore_appearance or args.look:
+        if args.dry_run:
+            parser.error("Appearance commands cannot be combined with --dry-run")
+        if args.look and wsl(os.environ):
+            parser.error("Desktop appearance requires a native graphical session.")
+        desktop.appearance(HOME, DATA, args.look or "restore")
+        return
+    if args.status or args.attach:
+        raise SystemExit(jobs.attach(DATA) if args.attach else jobs.status(DATA))
     if args.catalog:
         print(page(), end="")
         return
@@ -274,10 +330,13 @@ def main():
     mode = args.mode or detect(
         os.environ, Path("/etc/X11/default-display-manager").exists()
     )
-    info = f"{distro}  ·  {platform.machine()}  ·  {virtualization()}"
+    on_wsl = wsl(os.environ)
+    if on_wsl and args.mode == "desktop":
+        raise SystemExit("WSL uses the terminal profile. Run with --server.")
+    info = f"{distro}  ·  {github_apps.architecture()}  ·  {'WSL' if on_wsl else virtualization()}"
     interactive = sys.stdin.isatty() and not (args.yes or args.dry_run)
     banner(f"{info}  ·  {mode}")
-    if interactive and not args.mode:
+    if interactive and not args.mode and not on_wsl:
         choice = input(f"  [1] Server    [2] Desktop    Enter keeps {mode} › ").strip()
         if choice not in ("", "1", "2"):
             raise SystemExit("Cancelled")
@@ -302,11 +361,12 @@ def main():
     ):
         packages.append("golang-go")
     if mode == "desktop":
-        packages.append("xdg-utils")
+        packages.extend(["xdg-utils", *desktop.PACKAGES])
         if distro == "kali":
             packages.extend(KALI_GUI)
     if any(TOOLS[k][2] == "flatpak" for k in selected):
         packages.extend(["flatpak", "xdg-desktop-portal-gtk"])
+    prerequisites = set(packages)
     packages = list(
         dict.fromkeys(packages + [k for k in selected if TOOLS[k][2] == "apt"])
     )
@@ -320,6 +380,8 @@ def main():
         names = [catalog.spec(TOOLS[k]) for k in selected if TOOLS[k][2] == method]
         if names:
             print(f"  {method:8} " + " ".join(names))
+    if mode == "desktop" and not args.no_theme:
+        print("  Desktop theme, wallpaper and Firefox homepage (--no-theme to skip)")
     cleanup = duplicates(selected) if distro == "kali" else []
     if cleanup:
         print("  Matching system packages: " + ", ".join(cleanup))
@@ -348,47 +410,92 @@ def main():
         not interactive or input("\n  Install this plan? [y/N] ").lower() != "y"
     ):
         raise SystemExit("Cancelled")
-    subprocess.run(["sudo", "-v"], check=True)
+    if args.background or (interactive and not args.foreground):
+        flags = [
+            "--foreground",
+            "--yes",
+            "--" + mode,
+            "--tools",
+            ",".join(selected),
+            "--jobs",
+            str(args.jobs),
+        ]
+        if args.no_theme:
+            flags.append("--no-theme")
+        if args.replace_kali:
+            flags.append("--replace-kali")
+        jobs.launch(flags)
+        if args.background:
+            return
+        raise SystemExit(jobs.attach(DATA))
     DATA.mkdir(parents=True, exist_ok=True)
     BIN.mkdir(parents=True, exist_ok=True)
     state = DATA / "versions.json"
     versions = json.loads(state.read_text()) if state.exists() else {}
     tasks = {"System": ["Packages"], **groups, "Workspace": ["Settings", "Library"]}
+    if mode == "desktop" and not args.no_theme:
+        tasks["Workspace"].append("Appearance")
     if cleanup and args.replace_kali:
         tasks["Cleanup"] = ["Remove duplicates"]
     profile = f"{distro} / {mode}"
-    for key in dashboard(f"{info}  ·  {mode}", tasks):
+    flatpak_lock = threading.Lock()
+    progress = jobs.Progress(DATA, f"{info}  ·  {mode}", tasks)
+    apt_errors = {}
+
+    def worker(key):
         if key == "Packages":
             run("sudo", "apt-get", "update")
-            run(
+            install = (
                 "sudo",
                 "apt-get",
                 "install",
                 "-y",
                 "--no-remove",
                 "--no-install-recommends",
-                *packages,
             )
+            try:
+                run(*install, *packages)
+            except subprocess.CalledProcessError:
+                # A missing optional package must not block the rest of the catalog.
+                base = [p for p in packages if p.split("=")[0] in prerequisites]
+                run(*install, *base)
+                for package in packages:
+                    if package not in base:
+                        try:
+                            run(*install, package)
+                        except subprocess.CalledProcessError as exc:
+                            apt_errors[package.split("=")[0]] = exc
         elif key == "Settings":
-            configure(mode, TIME in selected, distro)
+            configure(mode, TIME in progress.state["done"], distro)
         elif key == "Library":
             publish(profile, versions)
+        elif key == "Appearance":
+            marker = DATA / "theme-enabled"
+            name = Path(marker.read_text()).stem if marker.exists() else "tide"
+            desktop.appearance(HOME, DATA, name)
         elif key == "Remove duplicates":
+            run("sudo", "-n", "-v")
             run("sudo", "dpkg", "--no-act", "--remove", *cleanup)
             run("sudo", "dpkg", "--remove", *cleanup)
         elif TOOLS[key][2] in github_apps.FIELDS:
             versions[key] = github_apps.install(TOOLS[key], DATA, BIN, run)
         elif TOOLS[key][2] == "flatpak":
-            versions[key] = install_flatpak(TOOLS[key])
+            with flatpak_lock:
+                versions[key] = install_flatpak(TOOLS[key])
         elif TOOLS[key][2] == "apt":
-            versions[key] = apt_version(key)
-            if not versions[key] or catalog.pin(TOOLS[key]) not in (
-                None,
-                versions[key],
-            ):
+            if key in apt_errors:
+                raise apt_errors[key]
+            actual = apt_version(key)
+            if not actual or catalog.pin(TOOLS[key]) not in (None, actual):
                 raise SystemExit(f"Could not verify {key}")
+            versions[key] = actual
         else:
             versions[key] = install_app(TOOLS[key])
+
+    if not progress.execute(
+        worker, selected, args.jobs, lambda: subprocess.run(["sudo", "-v"], check=True)
+    ):
+        raise SystemExit(1)
     print(f"  Open a new shell. Library: {DATA / 'index.html'}")
 
 

@@ -5,3 +5,7 @@ esac
 alias ll='ls -alF --color=auto'
 alias kc='xdg-open "$HOME/.local/share/kaliconfig/index.html"'
 alias kclist='cat "$HOME/.local/share/kaliconfig/menu.txt"'
+alias kcapps='/usr/bin/python3 "$HOME/.local/share/kaliconfig/launcher.py"'
+if [ -f "$HOME/.local/share/kaliconfig/theme-enabled" ] && command -v fastfetch >/dev/null 2>&1; then
+    alias fastfetch='fastfetch --file "$HOME/.local/share/kaliconfig/logo.txt"'
+fi

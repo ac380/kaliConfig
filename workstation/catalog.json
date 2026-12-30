@@ -125,6 +125,16 @@
       "command": "keepassxc",
       "description": "Organize a local password vault",
       "example": "keepassxc"
+    },
+    {
+      "package": "fastfetch",
+      "method": "github-release",
+      "repo": "fastfetch-cli/fastfetch",
+      "member": "usr/bin/fastfetch",
+      "asset": "fastfetch-linux-{goarch}.tar.gz",
+      "asset_arm64": "fastfetch-linux-aarch64.tar.gz",
+      "description": "Show branded system information",
+      "example": "fastfetch"
     }
   ],
   "Kali": [

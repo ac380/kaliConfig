@@ -3,7 +3,8 @@ set $mod Mod4
 font pango:DejaVu Sans Mono 10
 client.focused #76cdff #76cdff #121528 #ff80ab #76cdff
 client.unfocused #20243b #20243b #aab4da #20243b #20243b
-exec --no-startup-id xsetroot -solid "#101421"
+exec --no-startup-id sh -c 'if test -f ~/.local/share/kaliconfig/theme-enabled; then feh --no-fehbg --bg-fill "$(cat ~/.local/share/kaliconfig/theme-enabled)"; else xsetroot -solid "#101421"; fi'
+bindsym $mod+a exec /usr/bin/python3 ~/.local/share/kaliconfig/launcher.py
 bindsym $mod+Return exec xfce4-terminal
 bindsym $mod+d exec rofi -show drun
 bindsym $mod+e exec thunar

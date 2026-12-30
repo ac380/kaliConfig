@@ -125,6 +125,7 @@ class Installer(unittest.TestCase):
                 ),
                 patch.object(os, "geteuid", return_value=1000),
                 patch.object(s, "virtualization", return_value="vm"),
+                patch.object(s.desktop, "appearance"),
                 patch.object(s, "apt_version", return_value="1"),
                 patch.object(
                     s,
@@ -137,7 +138,7 @@ class Installer(unittest.TestCase):
                 patch.object(sys, "argv", ["setup", "--yes", *argv]),
             ):
                 if fail:
-                    with self.assertRaises(RuntimeError):
+                    with self.assertRaises(SystemExit):
                         s.main()
                     self.assertFalse(
                         any("dpkg" in c.args for c in calls.call_args_list)

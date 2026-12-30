@@ -82,7 +82,7 @@ def validate(catalog):
                 r"[a-zA-Z0-9][a-zA-Z0-9.+_-]*", key
             ):
                 raise SystemExit(f"Invalid package or method for {key}")
-            if key in ("Packages", "Settings", "Library") or key in seen:
+            if key in ("Packages", "Settings", "Library", "Appearance") or key in seen:
                 raise SystemExit(f"Duplicate package {key}")
             seen.add(key)
             version = pin(row)
@@ -121,7 +121,7 @@ def spec(row):
     if row[2] in github_apps.FIELDS:
         app = row[7]
         ref = version or ("latest" if row[2] == github_apps.RELEASE else "HEAD")
-        detail = app["build"] if "build" in app else app["asset"]
+        detail = app["build"] if "build" in app else github_apps.asset_template(app)
         return f"{row[0]} ({app['repo']}@{ref}, {detail})"
     if not version:
         return row[0]
