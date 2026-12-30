@@ -1,0 +1,324 @@
+"""kaliConfig v2 workstation installer."""
+
+import argparse
+import json
+import os
+import platform
+import shlex
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+from display import banner, dashboard, tint
+
+HERE = Path(__file__).resolve().parent
+HOME = Path.home()
+DATA = HOME / ".local/share/kaliconfig"
+BIN = HOME / ".local/bin"
+BASE = "ca-certificates python3-venv git tmux zsh curl unzip".split()
+GUI = "i3-wm i3status rofi xfce4-terminal thunar x11-xserver-utils fonts-dejavu-core".split()
+CATALOG = json.loads((HERE / "catalog.json").read_text())
+TOOLS = {app[0]: app for apps in CATALOG.values() for app in apps}
+TIME = "mcp-server-time"
+
+
+def virtualization():
+    if shutil.which("systemd-detect-virt"):
+        return (
+            subprocess.run(
+                ["systemd-detect-virt"], capture_output=True, text=True
+            ).stdout.strip()
+            or "unknown"
+        )
+    return "unknown"
+
+
+def detect(env, manager):
+    if env.get("SSH_CONNECTION") or env.get("SSH_TTY") or env.get("WSL_DISTRO_NAME"):
+        return "server"
+    if manager or env.get("DISPLAY") or env.get("WAYLAND_DISPLAY"):
+        return "desktop"
+    return "server"
+
+
+def run(*cmd):
+    with (DATA / "install.log").open("a") as log:
+        print(shlex.join(map(str, cmd)), file=log, flush=True)
+        subprocess.run(cmd, check=True, stdout=log, stderr=subprocess.STDOUT)
+
+
+def install_app(app):
+    package, _, method, command, _, _ = app
+    directory = DATA / "envs" / package
+    python = directory / "bin/python"
+    link = BIN / command
+    target = directory / "bin" / command
+    if os.path.lexists(link) and not (link.is_symlink() and link.readlink() == target):
+        raise SystemExit(
+            f"Existing command preserved at {link}. Resolve the conflict and retry."
+        )
+    if not python.exists():
+        run(sys.executable, "-m", "venv", directory)
+    flags = ["--no-binary", package] if method == "source" else []
+    run(python, "-m", "pip", "install", "--quiet", "--upgrade", *flags, package)
+    run(python, "-m", "pip", "check")
+    if not os.access(target, os.X_OK):
+        raise SystemExit(f"Missing executable {target}")
+    run(target, "--help")
+    if not link.is_symlink():
+        link.symlink_to(target)
+    return subprocess.check_output(
+        [
+            python,
+            "-c",
+            "import importlib.metadata as m,sys; print(m.version(sys.argv[1]))",
+            package,
+        ],
+        text=True,
+    ).strip()
+
+
+def create(path, content):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with path.open("x") as f:
+            f.write(content)
+    except FileExistsError:
+        print(f"  Keeping {path}")
+
+
+def configure(mode, mcp):
+    (DATA / "shell").write_text((HERE / "shell").read_text())
+    line = '. "$HOME/.local/share/kaliconfig/shell"'
+    for name in (".bashrc", ".zshrc"):
+        path = HOME / name
+        if path.is_symlink():
+            print(f"  Skipping symlink {path}")
+            continue
+        if not path.exists() or line not in path.read_text().splitlines():
+            with path.open("a") as f:
+                f.write(f"\n{line}\n")
+    create(HOME / ".tmux.conf", (HERE / "tmux.conf").read_text())
+    if mode == "desktop":
+        create(HOME / ".config/i3/config", (HERE / "i3").read_text())
+        create(
+            HOME / ".local/share/applications/kaliconfig.desktop",
+            "[Desktop Entry]\nType=Application\nName=kaliConfig Library\n"
+            f"Exec=xdg-open {(DATA / 'index.html').as_uri()}\nIcon=utilities-terminal\n",
+        )
+    if mcp:
+        config = {"mcpServers": {"time": {"command": str(BIN / TIME), "args": []}}}
+        (DATA / "mcp.json").write_text(json.dumps(config, indent=2) + "\n")
+
+
+def page(versions=None, profile="Compare & select"):
+    data = {"catalog": CATALOG, "versions": versions, "profile": profile}
+    return (
+        (HERE / "index.html")
+        .read_text()
+        .replace("@DATA@", json.dumps(data).replace("<", "\\u003c"))
+    )
+
+
+def publish(profile, versions):
+    (DATA / "index.html").write_text(page(versions, profile))
+    lines = []
+    for section, apps in CATALOG.items():
+        rows = [
+            f"  {command:18} {desc}  ·  {example}"
+            for key, _, _, command, desc, example in apps
+            if key in versions
+        ]
+        if rows:
+            lines.extend(["\n" + section, *rows])
+            if profile.endswith("/ desktop"):
+                launcher = (
+                    HOME / ".local/share/applications" / f"kaliconfig-{section}.desktop"
+                )
+                create(
+                    launcher,
+                    "[Desktop Entry]\nType=Application\n"
+                    f"Name=kaliConfig · {section}\nCategories=Utility;\n"
+                    f"Exec=xdg-open {(DATA / 'index.html').as_uri()}#{section}\n"
+                    "Icon=utilities-terminal\n",
+                )
+    (DATA / "menu.txt").write_text("\n".join(lines) + "\n")
+    state = DATA / "versions.tmp"
+    state.write_text(json.dumps(versions, indent=2))
+    state.replace(DATA / "versions.json")
+
+
+def apt_version(package):
+    result = subprocess.run(
+        ["dpkg-query", "-W", "-f=${db:Status-Status} ${Version}", package],
+        capture_output=True,
+        text=True,
+    )
+    return result.stdout.split()[-1] if result.stdout.startswith("installed ") else None
+
+
+def duplicates(selected):
+    # Only standalone packages with the same executable. Never remove dependencies.
+    return [
+        key
+        for key in ("ruff", "pipdeptree", "rich-cli", "tldr")
+        if key in selected and apt_version(key)
+    ]
+
+
+def select(mode, sections, tools, mcp):
+    if tools is not None:
+        selected = set(tools.split(",")) if tools else set()
+    else:
+        selected = {
+            app[0]
+            for name in sections or ["Terminal", "Development", "Data"]
+            for app in CATALOG[name]
+        }
+    if mcp:
+        selected.add(TIME)
+    unknown = selected - TOOLS.keys()
+    if unknown:
+        raise SystemExit("Unknown tools: " + ", ".join(sorted(unknown)))
+    if mode == "server" and any(a[0] in selected for a in CATALOG["Desktop"]):
+        raise SystemExit("Desktop apps require --desktop.")
+    return {
+        name: [a[0] for a in apps if a[0] in selected]
+        for name, apps in CATALOG.items()
+        if any(a[0] in selected for a in apps)
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument(
+        "--server", "--headless", dest="mode", action="store_const", const="server"
+    )
+    modes.add_argument("--desktop", dest="mode", action="store_const", const="desktop")
+    picks = parser.add_mutually_exclusive_group()
+    picks.add_argument("--section", action="append", choices=CATALOG)
+    picks.add_argument("--tools", help="Comma-separated catalog IDs")
+    parser.add_argument(
+        "--catalog", action="store_true", help="Write the HTML picker to stdout"
+    )
+    parser.add_argument(
+        "--mcp", action="store_true", help="Include the time MCP server"
+    )
+    parser.add_argument(
+        "--replace-kali",
+        action="store_true",
+        help="Remove matching Kali packages after verification",
+    )
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("-y", "--yes", action="store_true")
+    args = parser.parse_args()
+    if args.catalog:
+        print(page(), end="")
+        return
+    distro = platform.freedesktop_os_release()["ID"]
+    mode = args.mode or detect(
+        os.environ, Path("/etc/X11/default-display-manager").exists()
+    )
+    info = f"{distro}  ·  {platform.machine()}  ·  {virtualization()}"
+    interactive = sys.stdin.isatty() and not (args.yes or args.dry_run)
+    banner(f"{info}  ·  {mode}")
+    if interactive and not args.mode:
+        choice = input(f"  [1] Server    [2] Desktop    Enter keeps {mode} › ").strip()
+        if choice not in ("", "1", "2"):
+            raise SystemExit("Cancelled")
+        mode = {"1": "server", "2": "desktop"}.get(choice, mode)
+    if interactive and args.tools is None and not args.section:
+        for i, (name, apps) in enumerate(CATALOG.items(), 1):
+            if mode == "server" and name == "Desktop":
+                continue
+            print(tint(f"  {i}  {name:14}") + " ".join(a[3] for a in apps))
+        choice = input("  Sections [1 2 3] › ").replace(",", " ").split()
+        if choice:
+            options = {str(i): key for i, key in enumerate(CATALOG, 1)}
+            if not all(i in options for i in choice):
+                raise SystemExit("Invalid section")
+            args.section = [options[i] for i in choice]
+    groups = select(mode, args.section, args.tools, args.mcp)
+    selected = [key for items in groups.values() for key in items]
+    packages = BASE + (GUI + ["xdg-utils"] if mode == "desktop" else [])
+    packages += [key for key in selected if TOOLS[key][2] == "apt"]
+    print(tint(f"\n  {mode}  ·  Bash / Zsh / tmux / library"))
+    print("  apt     " + " ".join(packages))
+    for method in ("source", "pypi"):
+        print(f"  {method:8}" + " ".join(k for k in selected if TOOLS[k][2] == method))
+    cleanup = duplicates(selected) if distro == "kali" else []
+    if cleanup:
+        print("  Matching system packages: " + ", ".join(cleanup))
+        if interactive and not args.replace_kali:
+            args.replace_kali = (
+                input(
+                    "  Remove these system-wide after verifying local copies? [y/N] "
+                ).lower()
+                == "y"
+            )
+        print(
+            "  "
+            + (
+                "Remove after verification"
+                if args.replace_kali
+                else "Keep system copies"
+            )
+        )
+    if args.dry_run:
+        return
+    if distro not in ("kali", "ubuntu", "debian") or sys.version_info < (3, 10):
+        raise SystemExit("Requires Kali, Ubuntu or Debian with Python 3.10+")
+    if os.geteuid() == 0:
+        raise SystemExit("Run as your regular user. Only system packages require sudo.")
+    if not args.yes and (
+        not interactive or input("\n  Install this plan? [y/N] ").lower() != "y"
+    ):
+        raise SystemExit("Cancelled")
+    subprocess.run(["sudo", "-v"], check=True)
+    DATA.mkdir(parents=True, exist_ok=True)
+    BIN.mkdir(parents=True, exist_ok=True)
+    state = DATA / "versions.json"
+    versions = json.loads(state.read_text()) if state.exists() else {}
+    tasks = {"System": ["Packages"], **groups, "Workspace": ["Settings", "Library"]}
+    if cleanup and args.replace_kali:
+        tasks["Cleanup"] = ["Remove duplicates"]
+    profile = f"{distro} / {mode}"
+    for key in dashboard(f"{info}  ·  {mode}", tasks):
+        if key == "Packages":
+            run("sudo", "apt-get", "update")
+            run(
+                "sudo",
+                "apt-get",
+                "install",
+                "-y",
+                "--no-remove",
+                "--no-install-recommends",
+                *packages,
+            )
+        elif key == "Settings":
+            configure(mode, TIME in selected)
+        elif key == "Library":
+            publish(profile, versions)
+        elif key == "Remove duplicates":
+            run("sudo", "dpkg", "--no-act", "--remove", *cleanup)
+            run("sudo", "dpkg", "--remove", *cleanup)
+        elif TOOLS[key][2] == "apt":
+            versions[key] = apt_version(key)
+            if not versions[key]:
+                raise SystemExit(f"Could not verify {key}")
+        else:
+            versions[key] = install_app(TOOLS[key])
+    print(f"  Open a new shell. Library: {DATA / 'index.html'}")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except subprocess.CalledProcessError as e:
+        sys.exit(
+            f"Failed ({e.returncode}): {shlex.join(map(str, e.cmd))}. See {DATA / 'install.log'}"
+        )
+    except (OSError, EOFError, KeyboardInterrupt) as e:
+        sys.exit(f"Setup stopped. {e}")

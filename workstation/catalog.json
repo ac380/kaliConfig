@@ -1,0 +1,31 @@
+{
+  "Terminal": [
+    ["fzf","both","apt","fzf","Filter a list interactively","ls | fzf"],
+    ["ripgrep","both","apt","rg","Search the text in a project","rg TODO"],
+    ["bat","ours","apt","batcat","Read highlighted source","batcat README.md"],
+    ["rlwrap","reference","apt","rlwrap","Add history to an interactive command","rlwrap --help"],
+    ["tldr","new","source","tldr","Find practical command examples","tldr tar"],
+    ["rich-cli","new","source","rich","Render Markdown in the terminal","rich README.md"]
+  ],
+  "Development": [
+    ["pipx","both","apt","pipx","Manage isolated Python apps","pipx list"],
+    ["golang-go","both","apt","go","Build Go projects","go version"],
+    ["pipdeptree","new","pypi","pipdeptree","Inspect a Python environment","pipdeptree --python /usr/bin/python3"],
+    ["ruff","new","pypi","ruff","Check Python code","ruff check ."],
+    ["uv","new","pypi","uv","Manage Python environments","uv venv"]
+  ],
+  "Data": [
+    ["libimage-exiftool-perl","both","apt","exiftool","Read media metadata","exiftool photo.jpg"],
+    ["jq","reference","apt","jq","Format and filter JSON","jq . data.json"]
+  ],
+  "Desktop": [
+    ["flameshot","ours","apt","flameshot","Capture part of the screen","flameshot gui"],
+    ["libreoffice","ours","apt","libreoffice","Write reports and spreadsheets","libreoffice --writer"],
+    ["alacritty","ours","apt","alacritty","Open a terminal","alacritty"],
+    ["fonts-firacode","ours","apt","Fira Code","Choose a coding font","fc-match 'Fira Code'"],
+    ["keepassxc","reference","apt","keepassxc","Organize a local password vault","keepassxc"]
+  ],
+  "MCP": [
+    ["mcp-server-time","new","pypi","mcp-server-time","Convert times across zones","mcp-server-time --help"]
+  ]
+}

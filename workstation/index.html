@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>kaliConfig · Tool library</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;padding:36px 5% 160px;max-width:1280px;background:#0b0d16;color:#eeeefa;font:16px/1.5 system-ui}
+header,nav,footer,section>div{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,section>div{justify-content:space-between}
+b,small,code,input,button{font:14px/1.5 monospace}
+b{color:#8edbff;font-weight:bold}small{color:#acb3cf}
+h1{font-size:clamp(34px,6vw,66px);letter-spacing:-.05em;line-height:1.15;margin:36px 0 10px}
+span{background:linear-gradient(100deg,#74ceff,#af90ff,#ff84ac);color:transparent;background-clip:text}
+p{color:#bfc3db;margin:0 0 22px}
+input,button,article{background:#151928;border:1px solid #2e354e;border-radius:10px;color:inherit;padding:9px 14px}
+button,label{cursor:pointer}
+button:hover,article:hover{border-color:#ad9aff}
+button[aria-pressed=true],#copy{background:#a6e2ff;color:#11152b}
+input[type=search]{flex:1;min-width:180px}
+input[type=checkbox]{width:17px;height:17px;accent-color:#95dcff;vertical-align:middle;margin:0 10px 0 0}
+nav{margin:10px 0}
+main{margin-top:24px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));align-items:stretch}
+article{padding:18px;display:flex;flex-direction:column;gap:12px}
+article:has(:checked){border-color:#78cfff;background:#172439}
+label{font-size:19px;font-weight:650}
+article p{margin:0;font-size:15px;flex:1}
+code{display:block;color:#9be2fc;overflow-wrap:anywhere}
+footer{position:fixed;bottom:0;left:0;right:0;background:#101320fa;border-top:1px solid #393f59;padding:16px 5%}
+footer code{flex:1;max-height:80px;overflow:auto}
+</style>
+<header><b>╱╱ kaliConfig &nbsp; 02</b><small id="profile"></small></header>
+<h1>Tool <span>library</span></h1>
+<p id="intro"></p>
+<nav id="tabs"></nav>
+<nav id="origins"><input type="search" placeholder="Search by tool or task" aria-label="Search tools"></nav>
+<main></main>
+<footer><b id="count"></b><code id="cmd"></code><button id="copy">Copy command</button></footer>
+<script>
+const data=@DATA@;
+const $=s=>document.querySelector(s), installed=data.versions;
+const sources={ours:"kaliConfig only",reference:"Reference only",both:"Both",new:"New in v2"};
+let tab=Object.keys(data.catalog).find(x=>location.hash==="#"+x)||"All", origin="Any", selection=new Set();
+$("#profile").textContent=data.profile;
+$("#intro").textContent=installed?"Select tools to refresh, or choose a section to update it. Versions reflect the last successful setup.":"Compare selected everyday tools in kaliConfig and hacking-lab. Pick tools and run the command in the v2 checkout. Base packages are always included.";
+function node(parent,type,text){
+ const el=document.createElement(type); el.textContent=text; parent.append(el); return el;
+}
+function controls(parent,items,current,change){
+ for(const [key,name] of Object.entries(items)){
+  const b=node(parent,"button",name);
+  b.setAttribute("aria-pressed",key===current);
+  b.onclick=()=>{parent.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));change(key);render()};
+ }
+}
+controls($("#tabs"),Object.fromEntries(["All",...Object.keys(data.catalog)].map(x=>[x,x])),tab,x=>tab=x);
+controls($("#origins"),{Any:"Any",...sources},origin,x=>origin=x);
+function output(){
+ const desktop=data.catalog.Desktop.some(([k])=>selection.has(k));
+ $("#count").textContent=selection.size+" selected";
+ $("#cmd").textContent=selection.size?"./install.sh "+(desktop?"--desktop ":"")+"--tools "+[...selection].join(","):"Select tools to build a command";
+ $("#copy").disabled=!selection.size;
+ $("#copy").textContent="Copy command";
+}
+function render(){
+ const main=$("main");main.replaceChildren();
+ const q=$("input").value.trim().toLowerCase();
+ for(const [group,apps] of Object.entries(data.catalog)){
+  if(tab!=="All"&&tab!==group)continue;
+  const rows=apps.filter(a=>(!installed||installed[a[0]])&&(origin==="Any"||origin===a[1])&&a.join(" ").toLowerCase().includes(q));
+  if(!rows.length)continue;
+  const section=node(main,"section",""), head=node(section,"div","");
+  node(head,"h2",group);
+  if(installed)node(head,"code","./install.sh "+(group==="Desktop"?"--desktop ":"")+"--section "+group);
+  const all=rows.every(([k])=>selection.has(k));
+  node(head,"button",all?"Clear visible":"Select visible").onclick=()=>{
+    rows.forEach(([k])=>all?selection.delete(k):selection.add(k));render()
+  };
+  const grid=node(section,"div","");grid.className="grid";
+  for(const [key,source,method,exe,desc,example] of rows){
+   const card=node(grid,"article",""),label=node(card,"label","");
+   const box=node(label,"input","");box.type="checkbox";box.checked=selection.has(key);
+   box.onchange=()=>{box.checked?selection.add(key):selection.delete(key);render()};
+   label.append(key==="fonts-firacode"?exe:key);
+   node(card,"small",sources[source]+" · "+method+(installed?" · "+installed[key]:""));
+   node(card,"p",desc);node(card,"code",example);
+  }
+ }
+ if(!main.children.length)node(main,"p","No matches. Try another section or search.");
+ output();
+}
+$("input").oninput=render;
+$("#copy").onclick=async()=>{
+ try{await navigator.clipboard.writeText($("#cmd").textContent);$("#copy").textContent="Copied"}
+ catch{window.getSelection().selectAllChildren($("#cmd"));$("#copy").textContent="Press Ctrl+C"}
+};
+render();
+</script></html>

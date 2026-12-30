@@ -1,0 +1,7 @@
+case "$PATH" in
+  "$HOME/.local/bin":*) ;;
+  *) export PATH="$HOME/.local/bin:$PATH" ;;
+esac
+alias ll='ls -alF --color=auto'
+alias kc='xdg-open "$HOME/.local/share/kaliconfig/index.html"'
+alias kclist='cat "$HOME/.local/share/kaliconfig/menu.txt"'
