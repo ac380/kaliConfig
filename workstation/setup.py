@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 import catalog
+import github_apps
 from display import banner, dashboard, tint
 
 HERE = Path(__file__).resolve().parent
@@ -44,10 +45,10 @@ def detect(env, manager):
     return "server"
 
 
-def run(*cmd):
+def run(*cmd, cwd=None):
     with (DATA / "install.log").open("a") as log:
         print(shlex.join(map(str, cmd)), file=log, flush=True)
-        subprocess.run(cmd, check=True, stdout=log, stderr=subprocess.STDOUT)
+        subprocess.run(cmd, cwd=cwd, check=True, stdout=log, stderr=subprocess.STDOUT)
 
 
 def install_app(app):
@@ -295,6 +296,11 @@ def main():
     groups = select(mode, args.section, args.tools, args.mcp, distro)
     selected = [key for items in groups.values() for key in items]
     packages = BASE.copy()
+    if any(
+        TOOLS[k][2] == github_apps.SOURCE and TOOLS[k][7]["build"] == "go"
+        for k in selected
+    ):
+        packages.append("golang-go")
     if mode == "desktop":
         packages.append("xdg-utils")
         if distro == "kali":
@@ -310,10 +316,10 @@ def main():
     ]
     print(tint(f"\n  {mode}  ·  Bash / Zsh / tmux / library"))
     print("  apt     " + " ".join(packages))
-    for method in ("source", "pypi", "flatpak"):
+    for method in ("source", "pypi", "flatpak", *github_apps.FIELDS):
         names = [catalog.spec(TOOLS[k]) for k in selected if TOOLS[k][2] == method]
         if names:
-            print(f"  {method:8}" + " ".join(names))
+            print(f"  {method:8} " + " ".join(names))
     cleanup = duplicates(selected) if distro == "kali" else []
     if cleanup:
         print("  Matching system packages: " + ", ".join(cleanup))
@@ -370,6 +376,8 @@ def main():
         elif key == "Remove duplicates":
             run("sudo", "dpkg", "--no-act", "--remove", *cleanup)
             run("sudo", "dpkg", "--remove", *cleanup)
+        elif TOOLS[key][2] in github_apps.FIELDS:
+            versions[key] = github_apps.install(TOOLS[key], DATA, BIN, run)
         elif TOOLS[key][2] == "flatpak":
             versions[key] = install_flatpak(TOOLS[key])
         elif TOOLS[key][2] == "apt":

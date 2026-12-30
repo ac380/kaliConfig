@@ -82,7 +82,7 @@ Add an object to the appropriate section's array, separating entries with commas
 }
 ```
 
-Only `package` and `method` are required. For example, `{"package": "tree", "method": "apt"}` follows the distro version. Change `version` to update a pin or delete the field to follow available releases. Always quote versions. Set `command` if the executable differs from the package name. Python CLIs must support `--help`. The optional `origin` field controls the comparison filter and defaults to `new`.
+For apt, PyPI, source distributions and Flatpak, only `package` and `method` are required. [GitHub apps](#install-apps-from-github) also specify a repository and build or release details. For example, `{"package": "tree", "method": "apt"}` follows the distro version. Change `version` to update a pin or delete the field to follow available releases. Always quote versions. Set `command` if the executable differs from the package name. Python CLIs must support `--help`. The optional `origin` field controls the comparison filter and defaults to `new`.
 
 | Method | Package ID | Optional version |
 | --- | --- | --- |
@@ -101,9 +101,60 @@ After adding the Black example, preview the selected version without changing th
 
 Pins apply when the installer selects the app. They do not freeze dependencies or prevent external updates. A shared apt pin must be available on each target distro. The installer will not force apt downgrades. For a new pinned Flatpak, the installer installs from Flathub first and then switches to the requested commit. If the commit is unavailable the install fails and the current version may remain installed.
 
+### Install apps from GitHub
+
+Put either object in an existing section of [catalog.json](workstation/catalog.json). These methods support public GitHub repositories with a single CLI entry point. Choose trusted projects. Builds and the `--help` check run upstream code as your user.
+
+#### Download a release
+
+This example follows the latest stable release of fd, selects the Linux archive for the current CPU and installs the executable named `fd`.
+
+```json
+{
+  "package": "fd",
+  "method": "github-release",
+  "repo": "sharkdp/fd",
+  "asset": "fd-{tag}-{arch}-unknown-linux-gnu.tar.gz",
+  "description": "Find files by name",
+  "example": "fd README"
+}
+```
+
+- Add `"tag": "v10.5.2"` for that exact release. Omit it to use GitHub's latest release on each run. A release must have a published asset. Use a source build to pin a commit.
+- Match the asset filename exactly. For tag `v1.2.3`, `{tag}` includes the v and `{version}` expands to `1.2.3`. Use `{arch}` for `x86_64` or `aarch64`, and `{goarch}` for `amd64` or `arm64`.
+- Supported downloads are a standalone executable, ZIP, tar, tar.gz, tgz, tar.xz or tar.bz2. Archives must contain exactly one regular file whose basename matches `command`, which defaults to `package`.
+- The installer checks GitHub's SHA-256 asset digest. You can supply an independent `sha256` string of 64 lowercase hex characters, which takes precedence. The download fails if neither digest is available or verification fails. A fixed checksum applies to one asset, so update it when changing releases or architectures.
+
+#### Build from source
+
+This example builds the Python Packaging Authority's sample CLI at a specific commit.
+
+```json
+{
+  "package": "sampleproject",
+  "method": "github-source",
+  "repo": "pypa/sampleproject",
+  "build": "python",
+  "command": "sample",
+  "commit": "621e4974ca25ce531773def586ba3ed8e736b3fc"
+}
+```
+
+Choose one source revision policy.
+
+| Catalog fields | Revision |
+| --- | --- |
+| Neither `tag` nor `commit` | Current default branch HEAD |
+| `"tag": "v1.2.3"` | Exact Git tag, even without a published release |
+| `"commit": "…"` | Full 40-character lowercase Git commit ID |
+
+Use `"build": "python"` for a pip-installable repository root. The installer creates a separate virtual environment. For a Go module, use `"build": "go"`. It builds the root package by default. Set `"target": "./cmd/myapp"` for a nested command. The distro supplies Go. Project-specific native dependencies must already be installed.
+
+Preview with `./install.sh --dry-run` after editing the catalog. The preview shows the requested revision without contacting GitHub. During installation, the new command must pass `--help` before replacing a previous GitHub installation in `~/.local/bin`. Unrelated commands there are preserved.
+
 ## Updates and package ownership
 
-- The system supplies desktop and base packages through apt. The installer requests no removals during apt installation. Each upstream CLI gets its own virtual environment. pip upgrades to the latest compatible release, building tldr and rich-cli from source distributions and using ordinary PyPI resolution for the others. Unpinned versions float. Review upstream releases before deploying widely.
+- The system supplies desktop and base packages through apt. The installer requests no removals during apt installation. Each Python CLI gets its own virtual environment. pip upgrades to the latest compatible release, building tldr and rich-cli from source distributions and using ordinary PyPI resolution for the others. Unpinned versions float. Review upstream releases before deploying widely.
 - On Kali the installer checks for matching ruff, pipdeptree, rich-cli and tldr packages. The default keeps them. Explicit confirmation or `--replace-kali` requests system-wide removal after the user-local versions pass dependency and executable checks. dpkg simulates removal first and does not cascade to dependents. Other users lose those system copies. Prefer keeping them on shared machines.
 - A new Bash or Zsh session puts `~/.local/bin` first. The installer adds one source line to regular startup files, skips symlinks, preserves existing tmux and i3 configs and refuses to replace unrelated command links. It does not change the login shell.
 - The optional MCP section writes a client configuration example to `~/.local/share/kaliconfig/mcp.json`. It does not start a service or modify clients.

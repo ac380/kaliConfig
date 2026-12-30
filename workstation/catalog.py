@@ -4,8 +4,10 @@ import json
 import re
 from pathlib import Path
 
+import github_apps
+
 PATH = Path(__file__).with_name("catalog.json")
-METHODS = ("apt", "pypi", "source", "flatpak")
+METHODS = ("apt", "pypi", "source", "flatpak", *github_apps.FIELDS)
 
 
 FIELDS = {"package", "origin", "method", "command", "description", "example", "version"}
@@ -30,7 +32,9 @@ def load():
             where = f"{PATH.name} / {section} / entry {number}"
             if not isinstance(app, dict) or not {"package", "method"} <= app.keys():
                 raise SystemExit(f"{where} requires package and method")
-            unknown = app.keys() - FIELDS
+            unknown = (
+                app.keys() - FIELDS - github_apps.FIELDS.get(str(app["method"]), set())
+            )
             if unknown:
                 raise SystemExit(
                     f"{where} has unknown fields: {', '.join(sorted(unknown))}"
@@ -54,7 +58,10 @@ def load():
                 app.get("description", package),
                 app.get("example", example),
             ]
-            if "version" in app:
+            if method in github_apps.FIELDS:
+                github_apps.validate(app)
+                row.extend([app.get("tag") or app.get("commit"), app])
+            elif "version" in app:
                 row.append(app["version"])
             rows.append(row)
     validate(catalog)
@@ -62,7 +69,7 @@ def load():
 
 
 def pin(row):
-    return row[6] if len(row) == 7 else None
+    return row[6] if len(row) >= 7 else None
 
 
 def validate(catalog):
@@ -99,7 +106,11 @@ def validate(catalog):
                     raise SystemExit(f"Invalid or duplicate executable {command}")
                 commands.add(command)
                 pattern = r"(?:[0-9]+!)?[0-9][a-zA-Z0-9.+_-]*"
-            if version and not re.fullmatch(pattern, version):
+            if (
+                method not in github_apps.FIELDS
+                and version
+                and not re.fullmatch(pattern, version)
+            ):
                 raise SystemExit(
                     f"Expected an exact {method} version or full Flatpak commit for {key}"
                 )
@@ -107,6 +118,11 @@ def validate(catalog):
 
 def spec(row):
     version = pin(row)
+    if row[2] in github_apps.FIELDS:
+        app = row[7]
+        ref = version or ("latest" if row[2] == github_apps.RELEASE else "HEAD")
+        detail = app["build"] if "build" in app else app["asset"]
+        return f"{row[0]} ({app['repo']}@{ref}, {detail})"
     if not version:
         return row[0]
     separator = {"apt": "=", "flatpak": "@"}.get(row[2], "==")
