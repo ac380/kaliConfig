@@ -1,0 +1,44 @@
+{
+  "Development": [
+    {"name": "GitHub", "url": "https://github.com"},
+    {"name": "GitLab", "url": "https://gitlab.com"},
+    {"name": "MDN", "url": "https://developer.mozilla.org"},
+    {"name": "Stack Overflow", "url": "https://stackoverflow.com"},
+    {"name": "DevDocs", "url": "https://devdocs.io"}
+  ],
+  "Linux": [
+    {"name": "Ubuntu", "url": "https://ubuntu.com/server/docs"},
+    {"name": "Kali", "url": "https://www.kali.org/docs/"},
+    {"name": "Debian", "url": "https://www.debian.org/doc/"},
+    {"name": "ArchWiki", "url": "https://wiki.archlinux.org"},
+    {"name": "GNOME", "url": "https://help.gnome.org"}
+  ],
+  "Terminal": [
+    {"name": "Zsh", "url": "https://zsh.sourceforge.io/Doc/"},
+    {"name": "Bash", "url": "https://www.gnu.org/software/bash/manual/"},
+    {"name": "tmux", "url": "https://github.com/tmux/tmux/wiki"},
+    {"name": "ShellCheck", "url": "https://www.shellcheck.net"},
+    {"name": "tldr", "url": "https://tldr.sh"}
+  ],
+  "Languages": [
+    {"name": "Python", "url": "https://docs.python.org/3/"},
+    {"name": "Go", "url": "https://go.dev/doc/"},
+    {"name": "Rust", "url": "https://doc.rust-lang.org"},
+    {"name": "Node.js", "url": "https://nodejs.org/api/"},
+    {"name": "TypeScript", "url": "https://www.typescriptlang.org/docs/"}
+  ],
+  "Packages": [
+    {"name": "PyPI", "url": "https://pypi.org"},
+    {"name": "npm", "url": "https://www.npmjs.com"},
+    {"name": "crates.io", "url": "https://crates.io"},
+    {"name": "Flathub", "url": "https://flathub.org"},
+    {"name": "Debian Packages", "url": "https://packages.debian.org"}
+  ],
+  "Workspace": [
+    {"name": "kaliConfig", "url": "https://github.com/ac380/kaliConfig/tree/v2"},
+    {"name": "Obsidian", "url": "https://help.obsidian.md"},
+    {"name": "KeePassXC", "url": "https://keepassxc.org/docs/"},
+    {"name": "LibreOffice", "url": "https://help.libreoffice.org"},
+    {"name": "Firefox", "url": "https://support.mozilla.org/products/firefox"}
+  ]
+}

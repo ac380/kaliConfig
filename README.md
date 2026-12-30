@@ -47,7 +47,37 @@ The installer remembers the desktop or server profile, selected sections and ind
 ./install.sh --server --dry-run
 ```
 
-The installer shows the distribution, architecture and virtual environment when detectable. A display manager, X11 or Wayland suggests Desktop. SSH suggests Server even with display forwarding. WSL always uses Server. Enter accepts the suggestion. Choose sections by number, then review the plan before installing. Use `NO_COLOR=1` for line-by-line output.
+The installer shows the distribution, architecture and virtual environment when detectable. A display manager, X11 or Wayland suggests Desktop. SSH suggests Server even with display forwarding. WSL always uses Server. Enter accepts the suggestion. Use ↑/↓ to move, Space to toggle sections and A to select or clear all. Enter reviews the plan before confirmation. Esc goes back or cancels. Small terminals and `NO_COLOR=1` use numbered prompts.
+
+## Homepage and bookmarks
+
+Edit [workstation/bookmarks.json](workstation/bookmarks.json) to add, rename, reorder or remove categories and links. Each top-level key is a category. Each list follows the order in the file. The optional description appears on hover or keyboard focus. Use HTTP or HTTPS links without embedded credentials. Everyone with the checkout or generated page can read these URLs.
+
+```json
+{
+  "Documentation": [
+    {"name": "Python", "url": "https://docs.python.org/3/", "description": "Python 3 reference"}
+  ],
+  "Work": [
+    {"name": "GitHub", "url": "https://github.com/"}
+  ]
+}
+```
+
+Preview your changes without installing anything.
+
+```sh
+./install.sh --homepage > /tmp/kaliconfig-home.html
+xdg-open /tmp/kaliconfig-home.html
+```
+
+Press `/` to search, Enter to focus the first match and Esc to clear filters. **Browse apps** opens the full catalog in the preview and your installed apps on the installed page. The artwork, fonts and library are embedded. Opening the page requires no network connection.
+
+Run `./install.sh update --local` to apply checkout edits as part of a local update. Normal installs and updates regenerate the page opened by `kc` and refresh the Firefox copy when the theme is enabled. App sections still come from [catalog.json](workstation/catalog.json).
+
+The terminal interface and homepage adapt [Hacking Lab](https://github.com/haccer/hacking-lab) by Cody Zacharias under [Apache 2.0](workstation/menu/LICENSE) with its [notice](workstation/menu/NOTICE). The bundled Inter Tight, Inter and IBM Plex Mono fonts use the [SIL Open Font License](workstation/OFL-1.1.txt).
+
+## App picker
 
 To browse apps by task or project, generate a local picker from the current catalog and open it in your browser. The picker lets you copy an install command. Regenerate it after changing the catalog.
 
@@ -144,7 +174,7 @@ XFCE and i3 keep their own menus. There is no separate launcher window. A deskto
 
 - **Appearance** — GNOME gets dark styling, Papirus icons, title-bar buttons, fonts, wallpaper and dock sizing where supported. XFCE uses its own theme, window and wallpaper settings. The supplied i3 config loads the selected wallpaper on startup. Existing i3 configs stay intact.
 - **Terminal** — Open **kaliConfig · Night Terminal** for the custom palette. The theme also colors the default GNOME Terminal profile where available. Desktop installs include Fastfetch from GitHub by default. Run `fastfetch` in a new shell for the KC logo.
-- **Firefox** — The theme sets the searchable offline library as the homepage for existing Firefox profiles in the current account. Restart Firefox to see it. On a fresh machine, launch Firefox once to create a profile, close it and rerun `./install.sh --look tide`. A separate Firefox Home shortcut is also available.
+- **Firefox** — The theme sets the offline bookmarks page with its app library as the homepage for existing Firefox profiles in the current account. Restart Firefox to see it. On a fresh machine, launch Firefox once to create a profile, close it and rerun `./install.sh --look tide`. A separate Firefox Home shortcut is also available.
 - **Restore** — Close Firefox first. Restore reapplies saved GNOME, XFCE and Firefox preferences and disables the Fastfetch logo. The supplied i3 session returns to its solid background. Apps, wallpaper files, shell integration and launcher entries remain installed.
 
 ## Add apps and pin versions

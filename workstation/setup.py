@@ -12,6 +12,8 @@ import threading
 from pathlib import Path
 
 import catalog
+import display
+import homepage
 import github_apps
 import protection
 import gnome_menu
@@ -178,8 +180,12 @@ def page(versions=None, profile="Compare & select"):
     )
 
 
-def publish(profile, versions):
-    (DATA / "index.html").write_text(page(versions, profile))
+def publish(profile, versions, bookmarks=None):
+    if bookmarks is None:
+        bookmarks = homepage.load()
+    (DATA / "index.html").write_text(
+        homepage.render(bookmarks, page(versions, profile), profile)
+    )
     lines = []
     for section, apps in CATALOG.items():
         rows = [
@@ -283,7 +289,11 @@ def main():
     picks = parser.add_mutually_exclusive_group()
     picks.add_argument("--section", action="append", choices=CATALOG)
     picks.add_argument("--tools", help="Comma-separated catalog IDs")
-    parser.add_argument(
+    previews = parser.add_mutually_exclusive_group()
+    previews.add_argument(
+        "--homepage", action="store_true", help="Write the offline start page to stdout"
+    )
+    previews.add_argument(
         "--catalog", action="store_true", help="Write the HTML picker to stdout"
     )
     parser.add_argument(
@@ -340,6 +350,7 @@ def main():
             or args.tools is not None
             or args.mcp
             or args.replace_kali
+            or args.homepage
             or args.catalog
             or args.attach
             or args.status
@@ -373,6 +384,13 @@ def main():
     if args.catalog:
         print(page(), end="")
         return
+    bookmarks = homepage.load()
+    if args.homepage:
+        print(
+            homepage.render(bookmarks, page(), "Preview · Browse the full catalog"),
+            end="",
+        )
+        return
     distro = platform.freedesktop_os_release()["ID"]
     if args.action:
         args.mode, args.tools = updates.selection(
@@ -388,7 +406,19 @@ def main():
     info = f"{distro}  ·  {github_apps.architecture()}  ·  {'WSL' if on_wsl else virtualization()}"
     interactive = sys.stdin.isatty() and not (args.yes or args.dry_run)
     banner(f"{info}  ·  {mode}")
-    if interactive and not args.mode and not on_wsl:
+    visual = interactive and display.rich() and args.tools is None and not args.section
+    if visual:
+        mode, args.section = display.choose(
+            info,
+            mode,
+            not args.mode and not on_wsl,
+            CATALOG,
+            defaults,
+            distro,
+            args.mcp,
+        )
+        args.mcp = False  # The picker has folded this flag into the selected sections.
+    elif interactive and not args.mode and not on_wsl:
         choice = input(f"  [1] Server    [2] Desktop    Enter keeps {mode} › ").strip()
         if choice not in ("", "1", "2"):
             raise SystemExit("Cancelled")
@@ -564,7 +594,7 @@ def main():
                 [] if args.tools is not None else args.section or defaults(mode, distro)
             )
             updates.remember(DATA, mode, sections, selected)
-            publish(profile, versions)
+            publish(profile, versions, bookmarks)
         elif key == "Appearance":
             marker = DATA / "theme-enabled"
             name = Path(marker.read_text()).stem if marker.exists() else "tide"

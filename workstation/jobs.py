@@ -99,6 +99,7 @@ class Progress:
             info=info,
             start=time.time(),
             running=[],
+            started={},
             done=[],
             errors={},
             phase="Starting",
@@ -115,13 +116,14 @@ class Progress:
 
     def animate(self):
         while not self.stop.wait(0.16):
-            if display.COLOR and shutil.get_terminal_size().columns >= 51:
+            if display.rich():
                 with self.mutex:
                     display.draw(self.state)
 
     def perform(self, key, fn):
         with self.mutex:
             self.state["running"].append(key)
+            self.state["started"][key] = time.time()
             self.save()
         try:
             fn()
@@ -180,6 +182,7 @@ class Progress:
                     end=time.time(),
                     phase="Finished with errors" if state["errors"] else "Complete",
                     running=[],
+                    started={},
                 )
                 self.save()
                 display.summary(state)
