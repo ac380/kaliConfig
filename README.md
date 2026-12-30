@@ -1,13 +1,37 @@
 # kaliConfig v2
 
-A standalone everyday workstation installer for Kali, Ubuntu and Debian. Inspired by the [hacking-lab setup screen](https://github.com/haccer/hacking-lab/blob/HEAD/assets/screenshots/installer.webp). The original Ansible setup is preserved separately. The new installer covers desktop preferences, terminal utilities and development tools. It does not run the old playbook or install its security toolkit.
+A workstation installer for Kali, Ubuntu and Debian. The v2 installer sets up desktop preferences, terminal utilities and development tools. It runs independently of the legacy Ansible playbook.
 
-## Start here
+The visual installer, server detection and grouped tool menu take inspiration from [haccer/hacking-lab on GitHub](https://github.com/haccer/hacking-lab). [View the original installer screenshot](https://github.com/haccer/hacking-lab/blob/HEAD/assets/screenshots/installer.webp).
 
-Use a regular account with sudo, system Python 3.10+ and working apt repositories. On Ubuntu, enable Universe for community packages. From this checkout run
+## Test the v2 branch
+
+Use a regular account with sudo and Python 3.10 or newer. On Ubuntu, enable Universe for community packages. On a fresh VM, install the prerequisites and clone `v2` into a separate directory.
 
 ```sh
+sudo apt update && sudo apt install -y git python3
+git clone --branch v2 --single-branch https://github.com/ac380/kaliConfig.git "$HOME/kaliConfig-v2"
+cd "$HOME/kaliConfig-v2"
+```
+
+If you already have the repository, run these commands inside your existing checkout instead.
+
+```sh
+git fetch origin v2 && git switch v2 && git pull --ff-only origin v2
+```
+
+Confirm the first line prints `v2`. Preview the detected profile and both overrides without changing the system.
+
+```sh
+git branch --show-current
 ./install.sh --dry-run
+./install.sh --desktop --dry-run
+./install.sh --server --dry-run
+```
+
+Start the interactive installer as your regular user. It requests sudo when needed.
+
+```sh
 ./install.sh
 ```
 
@@ -69,7 +93,7 @@ installed as an alternate session alongside XFCE. The only omission is the
 wallpaper. After a run, pick `i3` from the login screen, then run `lxappearance`
 and select the Arc-Dark theme.
 
-## Shortcuts
+### Legacy shortcuts (main branch only)
 Install Ansible  
 ```
 sudo apt update && sudo apt install ansible -y
@@ -91,7 +115,7 @@ Run the config
 ansible-playbook /tmp/kaliConfig/config.yaml -K
 ```
 
-## Troubleshooting
+### Legacy troubleshooting
 
 **Re-running is safe.** The playbook is idempotent — if a run dies partway
 (dropped network, a mirror timing out), just run it again. Tasks that already
