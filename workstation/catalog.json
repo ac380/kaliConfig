@@ -19,11 +19,14 @@
     ["jq","reference","apt","jq","Format and filter JSON","jq . data.json"]
   ],
   "Desktop": [
+    ["obsidian","reference","flatpak","Obsidian","Write linked Markdown notes","flatpak run md.obsidian.Obsidian"],
+    ["keepassxc","reference","apt","keepassxc","Organize a local password vault","keepassxc"]
+  ],
+  "Kali": [
     ["flameshot","ours","apt","flameshot","Capture part of the screen","flameshot gui"],
     ["libreoffice","ours","apt","libreoffice","Write reports and spreadsheets","libreoffice --writer"],
     ["alacritty","ours","apt","alacritty","Open a terminal","alacritty"],
-    ["fonts-firacode","ours","apt","Fira Code","Choose a coding font","fc-match 'Fira Code'"],
-    ["keepassxc","reference","apt","keepassxc","Organize a local password vault","keepassxc"]
+    ["fonts-firacode","ours","apt","Fira Code","Choose a coding font","fc-match 'Fira Code'"]
   ],
   "MCP": [
     ["mcp-server-time","new","pypi","mcp-server-time","Convert times across zones","mcp-server-time --help"]

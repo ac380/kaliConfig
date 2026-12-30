@@ -55,7 +55,7 @@ function controls(parent,items,current,change){
 controls($("#tabs"),Object.fromEntries(["All",...Object.keys(data.catalog)].map(x=>[x,x])),tab,x=>tab=x);
 controls($("#origins"),{Any:"Any",...sources},origin,x=>origin=x);
 function output(){
- const desktop=data.catalog.Desktop.some(([k])=>selection.has(k));
+ const desktop=[...data.catalog.Desktop,...data.catalog.Kali].some(([k])=>selection.has(k));
  $("#count").textContent=selection.size+" selected";
  $("#cmd").textContent=selection.size?"./install.sh "+(desktop?"--desktop ":"")+"--tools "+[...selection].join(","):"Select tools to build a command";
  $("#copy").disabled=!selection.size;
@@ -70,7 +70,7 @@ function render(){
   if(!rows.length)continue;
   const section=node(main,"section",""), head=node(section,"div","");
   node(head,"h2",group);
-  if(installed)node(head,"code","./install.sh "+(group==="Desktop"?"--desktop ":"")+"--section "+group);
+  if(installed)node(head,"code","./install.sh "+(["Desktop","Kali"].includes(group)?"--desktop ":"")+"--section "+group);
   const all=rows.every(([k])=>selection.has(k));
   node(head,"button",all?"Clear visible":"Select visible").onclick=()=>{
     rows.forEach(([k])=>all?selection.delete(k):selection.add(k));render()
@@ -81,7 +81,7 @@ function render(){
    const box=node(label,"input","");box.type="checkbox";box.checked=selection.has(key);
    box.onchange=()=>{box.checked?selection.add(key):selection.delete(key);render()};
    label.append(key==="fonts-firacode"?exe:key);
-   node(card,"small",sources[source]+" · "+method+(installed?" · "+installed[key]:""));
+   node(card,"small",sources[source]+(group==="Kali"?" · Kali only":"")+" · "+method+(installed?" · "+installed[key]:""));
    node(card,"p",desc);node(card,"code",example);
   }
  }

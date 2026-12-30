@@ -37,16 +37,28 @@ Start the interactive installer as your regular user. It requests sudo when need
 
 The installer shows the distribution, architecture and virtual environment when detectable. A display manager, X11 or Wayland suggests Desktop. SSH and WSL suggest Server even with display forwarding. Enter accepts the suggestion. Choose sections by number, then review the plan before installing. Use `NO_COLOR=1` for line-by-line output.
 
-Open [comparison.html](comparison.html) locally to filter 19 catalog entries by task or project and copy a command. GitHub displays HTML source, so use the file in your checkout. The picker changes nothing by itself. Examples for the terminal follow.
+Open [comparison.html](comparison.html) locally to filter 20 catalog entries by task or project and copy a command. GitHub displays HTML source, so use the file in your checkout. The picker changes nothing by itself. Examples for the terminal follow.
 
 ```sh
 ./install.sh --server --section Terminal --section Data
-./install.sh --desktop --tools flameshot,keepassxc
+./install.sh --desktop --tools obsidian,keepassxc
 ./install.sh --section Development --dry-run
 ./install.sh --server --tools tldr,ruff --mcp
 ```
 
-The default sections are Terminal, Development and Data. Desktop mode adds an alternate i3 session to an existing graphical system. Choose the Desktop section separately for optional apps. Server mode excludes graphical packages. Every run includes the base packages, shell settings and library. Selections are additive. Omitting an app leaves it installed. Use `--yes` to skip installer questions. Sudo may still prompt.
+Press Enter to accept the defaults for your system. Explicit `--section` or `--tools` choices replace the default selections.
+
+| Profile | Default setup |
+| --- | --- |
+| Server on all supported distributions | Terminal, Development and Data, including rlwrap and jq. No desktop apps. |
+| Ubuntu and Debian desktop | The same CLI tools plus Obsidian and KeePassXC. Keeps the current desktop. |
+| Kali desktop | The same CLI tools and desktop apps plus i3, i3blocks, Rofi, Thunar, Alacritty, Flameshot, Dunst, Fira Code and LibreOffice. |
+
+The shared `Desktop` section installs KeePassXC through apt and Obsidian from Flathub. The installer adds Flathub for the current user, installs or updates Obsidian, and records the Flatpak commit in the library. Sign out and back in if the launcher hasn't appeared yet.
+
+Kali desktop mode always adds the alternate i3 session, i3blocks, Rofi, Thunar and Dunst. The `Kali` section adds Alacritty, Flameshot, Fira Code and LibreOffice. Select i3 at login to try it. To preview just the shared desktop apps, run `./install.sh --desktop --section Desktop --dry-run`.
+
+Every run includes the base packages, shell settings and library. Selections are additive. Omitting an app leaves it installed. Use `--yes` to skip installer questions. Sudo may still prompt.
 
 ## Choosing what to keep
 

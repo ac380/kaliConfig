@@ -17,7 +17,8 @@ HOME = Path.home()
 DATA = HOME / ".local/share/kaliconfig"
 BIN = HOME / ".local/bin"
 BASE = "ca-certificates python3-venv git tmux zsh curl unzip".split()
-GUI = "i3-wm i3status rofi xfce4-terminal thunar x11-xserver-utils fonts-dejavu-core".split()
+KALI_GUI = "i3-wm i3blocks i3status rofi xfce4-terminal thunar dunst x11-xserver-utils fonts-dejavu-core".split()
+OBSIDIAN = "md.obsidian.Obsidian"
 CATALOG = json.loads((HERE / "catalog.json").read_text())
 TOOLS = {app[0]: app for apps in CATALOG.values() for app in apps}
 TIME = "mcp-server-time"
@@ -88,7 +89,30 @@ def create(path, content):
         print(f"  Keeping {path}")
 
 
-def configure(mode, mcp):
+def install_obsidian():
+    run(
+        "flatpak",
+        "remote-add",
+        "--user",
+        "--if-not-exists",
+        "flathub",
+        "https://flathub.org/repo/flathub.flatpakrepo",
+    )
+    run(
+        "flatpak",
+        "install",
+        "--user",
+        "--noninteractive",
+        "--or-update",
+        "flathub",
+        "app/" + OBSIDIAN,
+    )
+    return subprocess.check_output(
+        ["flatpak", "info", "--user", "--show-commit", OBSIDIAN], text=True
+    ).strip()[:12]
+
+
+def configure(mode, mcp, distro):
     (DATA / "shell").write_text((HERE / "shell").read_text())
     line = '. "$HOME/.local/share/kaliconfig/shell"'
     for name in (".bashrc", ".zshrc"):
@@ -101,7 +125,8 @@ def configure(mode, mcp):
                 f.write(f"\n{line}\n")
     create(HOME / ".tmux.conf", (HERE / "tmux.conf").read_text())
     if mode == "desktop":
-        create(HOME / ".config/i3/config", (HERE / "i3").read_text())
+        if distro == "kali":
+            create(HOME / ".config/i3/config", (HERE / "i3").read_text())
         create(
             HOME / ".local/share/applications/kaliconfig.desktop",
             "[Desktop Entry]\nType=Application\nName=kaliConfig Library\n"
@@ -167,13 +192,22 @@ def duplicates(selected):
     ]
 
 
-def select(mode, sections, tools, mcp):
+def defaults(mode, distro):
+    sections = ["Terminal", "Development", "Data"]
+    if mode == "desktop":
+        sections.append("Desktop")
+        if distro == "kali":
+            sections.append("Kali")
+    return sections
+
+
+def select(mode, sections, tools, mcp, distro):
     if tools is not None:
         selected = set(tools.split(",")) if tools else set()
     else:
         selected = {
             app[0]
-            for name in sections or ["Terminal", "Development", "Data"]
+            for name in sections or defaults(mode, distro)
             for app in CATALOG[name]
         }
     if mcp:
@@ -181,7 +215,10 @@ def select(mode, sections, tools, mcp):
     unknown = selected - TOOLS.keys()
     if unknown:
         raise SystemExit("Unknown tools: " + ", ".join(sorted(unknown)))
-    if mode == "server" and any(a[0] in selected for a in CATALOG["Desktop"]):
+    kali_apps = {a[0] for a in CATALOG["Kali"]}
+    if distro != "kali" and selected & kali_apps:
+        raise SystemExit("The Kali desktop section requires Kali Linux.")
+    if mode == "server" and selected & (kali_apps | {a[0] for a in CATALOG["Desktop"]}):
         raise SystemExit("Desktop apps require --desktop.")
     return {
         name: [a[0] for a in apps if a[0] in selected]
@@ -230,24 +267,32 @@ def main():
             raise SystemExit("Cancelled")
         mode = {"1": "server", "2": "desktop"}.get(choice, mode)
     if interactive and args.tools is None and not args.section:
-        for i, (name, apps) in enumerate(CATALOG.items(), 1):
-            if mode == "server" and name == "Desktop":
-                continue
-            print(tint(f"  {i}  {name:14}") + " ".join(a[3] for a in apps))
-        choice = input("  Sections [1 2 3] › ").replace(",", " ").split()
+        standard = defaults(mode, distro)
+        options = {str(i): name for i, name in enumerate([*standard, "MCP"], 1)}
+        for i, name in options.items():
+            print(tint(f"  {i}  {name:14}") + " ".join(a[3] for a in CATALOG[name]))
+        numbers = " ".join(i for i, name in options.items() if name in standard)
+        choice = input(f"  Sections [{numbers}] › ").replace(",", " ").split()
         if choice:
-            options = {str(i): key for i, key in enumerate(CATALOG, 1)}
             if not all(i in options for i in choice):
                 raise SystemExit("Invalid section")
             args.section = [options[i] for i in choice]
-    groups = select(mode, args.section, args.tools, args.mcp)
+    groups = select(mode, args.section, args.tools, args.mcp, distro)
     selected = [key for items in groups.values() for key in items]
-    packages = BASE + (GUI + ["xdg-utils"] if mode == "desktop" else [])
+    packages = BASE.copy()
+    if mode == "desktop":
+        packages.append("xdg-utils")
+        if distro == "kali":
+            packages.extend(KALI_GUI)
+    if "obsidian" in selected:
+        packages.extend(["flatpak", "xdg-desktop-portal-gtk"])
     packages += [key for key in selected if TOOLS[key][2] == "apt"]
     print(tint(f"\n  {mode}  ·  Bash / Zsh / tmux / library"))
     print("  apt     " + " ".join(packages))
-    for method in ("source", "pypi"):
-        print(f"  {method:8}" + " ".join(k for k in selected if TOOLS[k][2] == method))
+    for method in ("source", "pypi", "flatpak"):
+        names = [k for k in selected if TOOLS[k][2] == method]
+        if names:
+            print(f"  {method:8}" + " ".join(names))
     cleanup = duplicates(selected) if distro == "kali" else []
     if cleanup:
         print("  Matching system packages: " + ", ".join(cleanup))
@@ -298,12 +343,14 @@ def main():
                 *packages,
             )
         elif key == "Settings":
-            configure(mode, TIME in selected)
+            configure(mode, TIME in selected, distro)
         elif key == "Library":
             publish(profile, versions)
         elif key == "Remove duplicates":
             run("sudo", "dpkg", "--no-act", "--remove", *cleanup)
             run("sudo", "dpkg", "--remove", *cleanup)
+        elif key == "obsidian":
+            versions[key] = install_obsidian()
         elif TOOLS[key][2] == "apt":
             versions[key] = apt_version(key)
             if not versions[key]:

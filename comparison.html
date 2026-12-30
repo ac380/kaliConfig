@@ -36,7 +36,7 @@ footer code{flex:1;max-height:80px;overflow:auto}
 <main></main>
 <footer><b id="count"></b><code id="cmd"></code><button id="copy">Copy command</button></footer>
 <script>
-const data={"catalog": {"Terminal": [["fzf", "both", "apt", "fzf", "Filter a list interactively", "ls | fzf"], ["ripgrep", "both", "apt", "rg", "Search the text in a project", "rg TODO"], ["bat", "ours", "apt", "batcat", "Read highlighted source", "batcat README.md"], ["rlwrap", "reference", "apt", "rlwrap", "Add history to an interactive command", "rlwrap --help"], ["tldr", "new", "source", "tldr", "Find practical command examples", "tldr tar"], ["rich-cli", "new", "source", "rich", "Render Markdown in the terminal", "rich README.md"]], "Development": [["pipx", "both", "apt", "pipx", "Manage isolated Python apps", "pipx list"], ["golang-go", "both", "apt", "go", "Build Go projects", "go version"], ["pipdeptree", "new", "pypi", "pipdeptree", "Inspect a Python environment", "pipdeptree --python /usr/bin/python3"], ["ruff", "new", "pypi", "ruff", "Check Python code", "ruff check ."], ["uv", "new", "pypi", "uv", "Manage Python environments", "uv venv"]], "Data": [["libimage-exiftool-perl", "both", "apt", "exiftool", "Read media metadata", "exiftool photo.jpg"], ["jq", "reference", "apt", "jq", "Format and filter JSON", "jq . data.json"]], "Desktop": [["flameshot", "ours", "apt", "flameshot", "Capture part of the screen", "flameshot gui"], ["libreoffice", "ours", "apt", "libreoffice", "Write reports and spreadsheets", "libreoffice --writer"], ["alacritty", "ours", "apt", "alacritty", "Open a terminal", "alacritty"], ["fonts-firacode", "ours", "apt", "Fira Code", "Choose a coding font", "fc-match 'Fira Code'"], ["keepassxc", "reference", "apt", "keepassxc", "Organize a local password vault", "keepassxc"]], "MCP": [["mcp-server-time", "new", "pypi", "mcp-server-time", "Convert times across zones", "mcp-server-time --help"]]}, "versions": null, "profile": "Compare & select"};
+const data={"catalog": {"Terminal": [["fzf", "both", "apt", "fzf", "Filter a list interactively", "ls | fzf"], ["ripgrep", "both", "apt", "rg", "Search the text in a project", "rg TODO"], ["bat", "ours", "apt", "batcat", "Read highlighted source", "batcat README.md"], ["rlwrap", "reference", "apt", "rlwrap", "Add history to an interactive command", "rlwrap --help"], ["tldr", "new", "source", "tldr", "Find practical command examples", "tldr tar"], ["rich-cli", "new", "source", "rich", "Render Markdown in the terminal", "rich README.md"]], "Development": [["pipx", "both", "apt", "pipx", "Manage isolated Python apps", "pipx list"], ["golang-go", "both", "apt", "go", "Build Go projects", "go version"], ["pipdeptree", "new", "pypi", "pipdeptree", "Inspect a Python environment", "pipdeptree --python /usr/bin/python3"], ["ruff", "new", "pypi", "ruff", "Check Python code", "ruff check ."], ["uv", "new", "pypi", "uv", "Manage Python environments", "uv venv"]], "Data": [["libimage-exiftool-perl", "both", "apt", "exiftool", "Read media metadata", "exiftool photo.jpg"], ["jq", "reference", "apt", "jq", "Format and filter JSON", "jq . data.json"]], "Desktop": [["obsidian", "reference", "flatpak", "Obsidian", "Write linked Markdown notes", "flatpak run md.obsidian.Obsidian"], ["keepassxc", "reference", "apt", "keepassxc", "Organize a local password vault", "keepassxc"]], "Kali": [["flameshot", "ours", "apt", "flameshot", "Capture part of the screen", "flameshot gui"], ["libreoffice", "ours", "apt", "libreoffice", "Write reports and spreadsheets", "libreoffice --writer"], ["alacritty", "ours", "apt", "alacritty", "Open a terminal", "alacritty"], ["fonts-firacode", "ours", "apt", "Fira Code", "Choose a coding font", "fc-match 'Fira Code'"]], "MCP": [["mcp-server-time", "new", "pypi", "mcp-server-time", "Convert times across zones", "mcp-server-time --help"]]}, "versions": null, "profile": "Compare & select"};
 const $=s=>document.querySelector(s), installed=data.versions;
 const sources={ours:"kaliConfig only",reference:"Reference only",both:"Both",new:"New in v2"};
 let tab=Object.keys(data.catalog).find(x=>location.hash==="#"+x)||"All", origin="Any", selection=new Set();
@@ -55,7 +55,7 @@ function controls(parent,items,current,change){
 controls($("#tabs"),Object.fromEntries(["All",...Object.keys(data.catalog)].map(x=>[x,x])),tab,x=>tab=x);
 controls($("#origins"),{Any:"Any",...sources},origin,x=>origin=x);
 function output(){
- const desktop=data.catalog.Desktop.some(([k])=>selection.has(k));
+ const desktop=[...data.catalog.Desktop,...data.catalog.Kali].some(([k])=>selection.has(k));
  $("#count").textContent=selection.size+" selected";
  $("#cmd").textContent=selection.size?"./install.sh "+(desktop?"--desktop ":"")+"--tools "+[...selection].join(","):"Select tools to build a command";
  $("#copy").disabled=!selection.size;
@@ -70,7 +70,7 @@ function render(){
   if(!rows.length)continue;
   const section=node(main,"section",""), head=node(section,"div","");
   node(head,"h2",group);
-  if(installed)node(head,"code","./install.sh "+(group==="Desktop"?"--desktop ":"")+"--section "+group);
+  if(installed)node(head,"code","./install.sh "+(["Desktop","Kali"].includes(group)?"--desktop ":"")+"--section "+group);
   const all=rows.every(([k])=>selection.has(k));
   node(head,"button",all?"Clear visible":"Select visible").onclick=()=>{
     rows.forEach(([k])=>all?selection.delete(k):selection.add(k));render()
@@ -81,7 +81,7 @@ function render(){
    const box=node(label,"input","");box.type="checkbox";box.checked=selection.has(key);
    box.onchange=()=>{box.checked?selection.add(key):selection.delete(key);render()};
    label.append(key==="fonts-firacode"?exe:key);
-   node(card,"small",sources[source]+" · "+method+(installed?" · "+installed[key]:""));
+   node(card,"small",sources[source]+(group==="Kali"?" · Kali only":"")+" · "+method+(installed?" · "+installed[key]:""));
    node(card,"p",desc);node(card,"code",example);
   }
  }

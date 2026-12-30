@@ -25,19 +25,77 @@ class Installer(unittest.TestCase):
 
     def test_selection(self):
         self.assertEqual(
-            s.select("server", None, "tldr,jq", False),
+            s.select("server", None, "tldr,jq", False, "ubuntu"),
             {"Terminal": ["tldr"], "Data": ["jq"]},
         )
         for tools in ("flameshot", "unknown", "-y"):
             with self.assertRaises(SystemExit):
-                s.select("server", None, tools, False)
+                s.select("server", None, tools, False, "ubuntu")
+
+    def test_distro_plans(self):
+        import io
+        from contextlib import redirect_stdout
+
+        for distro in ("kali", "ubuntu", "debian"):
+            for mode in ("server", "desktop"):
+                with (
+                    self.subTest(distro=distro, mode=mode),
+                    patch.object(
+                        s.platform,
+                        "freedesktop_os_release",
+                        return_value={"ID": distro},
+                    ),
+                    patch.object(s, "virtualization", return_value="vm"),
+                    patch.object(s, "duplicates", return_value=[]),
+                    patch.object(sys, "argv", ["setup", "--dry-run", "--" + mode]),
+                    redirect_stdout(io.StringIO()) as output,
+                ):
+                    s.main()
+                    plan = set(output.getvalue().split())
+                    self.assertTrue({"rlwrap", "jq"} <= plan)
+                    for key in ["obsidian", "flatpak", "keepassxc", "xdg-utils"]:
+                        self.assertEqual(key in plan, mode == "desktop", key)
+                    for key in [
+                        "i3-wm",
+                        "i3blocks",
+                        "rofi",
+                        "thunar",
+                        "alacritty",
+                        "flameshot",
+                        "dunst",
+                        "fonts-firacode",
+                        "libreoffice",
+                    ]:
+                        self.assertEqual(
+                            key in plan, mode == "desktop" and distro == "kali", key
+                        )
+        with self.assertRaises(SystemExit):
+            s.select("desktop", None, "flameshot", False, "ubuntu")
+        with self.assertRaises(SystemExit):
+            s.select("server", ["Kali"], None, False, "kali")
+        self.assertEqual(
+            s.select("desktop", None, "keepassxc", False, "ubuntu"),
+            {"Desktop": ["keepassxc"]},
+        )
+
+    def test_obsidian(self):
+        with (
+            patch.object(s, "run") as run,
+            patch.object(s.subprocess, "check_output", return_value="abcdef123456789"),
+        ):
+            self.assertEqual(s.install_obsidian(), "abcdef123456")
+            self.assertEqual(run.call_count, 2)
+            for call in run.call_args_list:
+                self.assertIn("--user", call.args)
+            self.assertIn("--or-update", run.call_args.args)
+            self.assertIn("app/md.obsidian.Obsidian", run.call_args.args)
 
     def test_cli(self):
         def run(*args):
             return subprocess.check_output([ROOT / "install.sh", *args], text=True)
 
         self.assertNotIn("i3-wm", run("--dry-run", "--server"))
-        self.assertIn("i3-wm", run("--dry-run", "--desktop"))
+        self.assertIn("obsidian", run("--dry-run", "--desktop"))
         self.assertEqual(run("--catalog"), (ROOT / "comparison.html").read_text())
 
     def simulate(self, distro, argv, fail=False):
@@ -82,7 +140,8 @@ class Installer(unittest.TestCase):
                 self.assertIn("ruff", (data / "menu.txt").read_text())
                 self.assertIn("jq", (data / "menu.txt").read_text())
                 self.assertEqual(
-                    (home / ".config/i3/config").exists(), "--desktop" in argv
+                    (home / ".config/i3/config").exists(),
+                    "--desktop" in argv and distro == "kali",
                 )
                 return [c.args for c in calls.call_args_list if "dpkg" in c.args]
 
@@ -92,6 +151,7 @@ class Installer(unittest.TestCase):
             self.simulate("kali", args)[-1], ("sudo", "dpkg", "--remove", "ruff")
         )
         self.assertFalse(self.simulate("kali", args[:-1]))
+        self.assertFalse(self.simulate("kali", ["--desktop", "--tools", "ruff"]))
         self.simulate("kali", args, True)
 
     def test_ubuntu(self):
