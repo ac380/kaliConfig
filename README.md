@@ -36,7 +36,14 @@ Run the installer as your regular user. It shows the plan before making changes 
 
 The installer shows the distribution, architecture and virtual environment when detectable. A display manager, X11 or Wayland suggests Desktop. SSH and WSL suggest Server even with display forwarding. Enter accepts the suggestion. Choose sections by number, then review the plan before installing. Use `NO_COLOR=1` for line-by-line output.
 
-Open [comparison.html](comparison.html) locally to filter catalog entries by task or project and copy a command. GitHub displays HTML source, so use the file in your checkout. The picker changes nothing by itself. Examples for the terminal follow.
+To browse apps by task or project, generate a local picker from the current catalog and open it in your browser. The picker lets you copy an install command. Regenerate it after changing the catalog.
+
+```sh
+./install.sh --catalog > comparison.html
+xdg-open comparison.html
+```
+
+You can also select apps directly in the terminal.
 
 ```sh
 ./install.sh --server --section Terminal --section Data
@@ -61,34 +68,36 @@ Every run includes the base packages, shell settings and library. Selections are
 
 ## Add apps and pin versions
 
-Run these commands from the checkout. `add`, `pin` and `unpin` edit [the catalog](workstation/catalog.json) and rebuild [the picker](comparison.html). They do not install anything. Commit both files to share your choices with other machines.
+Edit **[workstation/catalog.json](workstation/catalog.json)** in the repository. This is the only file to change. The installer reads it on each run. Commit the file and pull the updated branch on the machines that should use it.
 
-For example, add the Black formatter at a specific release, preview the plan, then install it.
+Add an object to the appropriate section's array, separating entries with commas. For example, add this entry to `Development` to install a specific release of Black.
 
-```sh
-./install.sh add black --method pypi --section Development --version 24.10.0 \
-  --description "Format Python files" --example "black --check ."
-./install.sh --tools black --dry-run
-./install.sh --tools black
+```json
+{
+  "package": "black",
+  "method": "pypi",
+  "version": "24.10.0",
+  "description": "Format Python files",
+  "example": "black --check ."
+}
 ```
 
-Change a pin by running `pin` again. Use `unpin` to follow compatible releases. Run the installer after either change to apply it.
+Only `package` and `method` are required. For example, `{"package": "tree", "method": "apt"}` follows the distro version. Change `version` to update a pin or delete the field to follow available releases. Always quote versions. Set `command` if the executable differs from the package name. Python CLIs must support `--help`. The optional `origin` field controls the comparison filter and defaults to `new`.
 
-```sh
-./install.sh pin black 25.1.0
-./install.sh --tools black
-./install.sh unpin black
-./install.sh --tools black --dry-run
-```
-
-| Method | Example | Exact version format |
+| Method | Package ID | Optional version |
 | --- | --- | --- |
-| apt (default) | `./install.sh add tree` | Full package version from `apt-cache policy tree`, including any epoch and distro revision |
-| pypi | `./install.sh add isort --method pypi --version 5.13.2` | Python release number |
-| source | `./install.sh pin tldr 3.4.4` | Python release number built from a source distribution |
-| flatpak | `./install.sh add org.gnome.Calculator --method flatpak` | Full 64-character commit from `flatpak remote-info --user --log flathub org.gnome.Calculator` |
+| `apt` | Distro package name | Full version from `apt-cache policy PACKAGE`, including epoch and revision |
+| `pypi` | Python project name | Exact release number |
+| `source` | Python project built from a source distribution | Exact release number |
+| `flatpak` | Full Flathub ID | Full 64-character commit from `flatpak remote-info --user --log flathub APP_ID` |
 
-Use `./install.sh add --help` for options. Most apps default to Terminal. Flatpaks default to Desktop. Use `--section Desktop` for GUI packages or `--section Kali` for Kali desktop only. For Python CLIs, supply `--command` when the executable differs from the package name. It must support `--help`. Apps join their section's normal installs and appear in the local library after installation.
+Keep the six section names. Terminal, Development and Data are shared defaults. Desktop applies to graphical systems, Kali to Kali desktops only, and MCP is optional. Flatpaks belong in Desktop or Kali. Use an empty array to leave a section empty. Removing an entry leaves existing installations in place.
+
+After adding the Black example, preview the selected version without changing the machine.
+
+```sh
+./install.sh --tools black --dry-run
+```
 
 Pins apply when the installer selects the app. They do not freeze dependencies or prevent external updates. A shared apt pin must be available on each target distro. The installer will not force apt downgrades. For a new pinned Flatpak, the installer installs from Flathub first and then switches to the requested commit. If the commit is unavailable the install fails and the current version may remain installed.
 
@@ -103,10 +112,9 @@ Pins apply when the installer selects the app. They do not freeze dependencies o
 
 Run `kclist` in a new shell for grouped examples. On desktop use `kc` or search for kaliConfig in the app launcher. In the supplied i3 layout, Super+Space opens the library, Super+D opens Rofi and Super+Enter opens a terminal. The local index records versions from successful runs. It is not a live system inventory.
 
-Edit [catalog.json](workstation/catalog.json) to maintain the sections. Each row contains package ID, comparison group, install method, executable or display name, purpose, example and an optional exact version string. Regenerate the picker and check it before committing.
+Run the repository checks after editing the catalog.
 
 ```sh
-./install.sh --catalog > comparison.html
 python3 -B -m unittest discover -s tests
 ```
 

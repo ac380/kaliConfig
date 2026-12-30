@@ -1,34 +1,174 @@
 {
   "Terminal": [
-    ["fzf","both","apt","fzf","Filter a list interactively","ls | fzf"],
-    ["ripgrep","both","apt","rg","Search the text in a project","rg TODO"],
-    ["bat","ours","apt","batcat","Read highlighted source","batcat README.md"],
-    ["rlwrap","reference","apt","rlwrap","Add history to an interactive command","rlwrap --help"],
-    ["tldr","new","source","tldr","Find practical command examples","tldr tar"],
-    ["rich-cli","new","source","rich","Render Markdown in the terminal","rich README.md"]
+    {
+      "package": "fzf",
+      "origin": "both",
+      "method": "apt",
+      "command": "fzf",
+      "description": "Filter a list interactively",
+      "example": "ls | fzf"
+    },
+    {
+      "package": "ripgrep",
+      "origin": "both",
+      "method": "apt",
+      "command": "rg",
+      "description": "Search the text in a project",
+      "example": "rg TODO"
+    },
+    {
+      "package": "bat",
+      "origin": "ours",
+      "method": "apt",
+      "command": "batcat",
+      "description": "Read highlighted source",
+      "example": "batcat README.md"
+    },
+    {
+      "package": "rlwrap",
+      "origin": "reference",
+      "method": "apt",
+      "command": "rlwrap",
+      "description": "Add history to an interactive command",
+      "example": "rlwrap --help"
+    },
+    {
+      "package": "tldr",
+      "origin": "new",
+      "method": "source",
+      "command": "tldr",
+      "description": "Find practical command examples",
+      "example": "tldr tar"
+    },
+    {
+      "package": "rich-cli",
+      "origin": "new",
+      "method": "source",
+      "command": "rich",
+      "description": "Render Markdown in the terminal",
+      "example": "rich README.md"
+    }
   ],
   "Development": [
-    ["pipx","both","apt","pipx","Manage isolated Python apps","pipx list"],
-    ["golang-go","both","apt","go","Build Go projects","go version"],
-    ["pipdeptree","new","pypi","pipdeptree","Inspect a Python environment","pipdeptree --python /usr/bin/python3"],
-    ["ruff","new","pypi","ruff","Check Python code","ruff check ."],
-    ["uv","new","pypi","uv","Manage Python environments","uv venv"]
+    {
+      "package": "pipx",
+      "origin": "both",
+      "method": "apt",
+      "command": "pipx",
+      "description": "Manage isolated Python apps",
+      "example": "pipx list"
+    },
+    {
+      "package": "golang-go",
+      "origin": "both",
+      "method": "apt",
+      "command": "go",
+      "description": "Build Go projects",
+      "example": "go version"
+    },
+    {
+      "package": "pipdeptree",
+      "origin": "new",
+      "method": "pypi",
+      "command": "pipdeptree",
+      "description": "Inspect a Python environment",
+      "example": "pipdeptree --python /usr/bin/python3"
+    },
+    {
+      "package": "ruff",
+      "origin": "new",
+      "method": "pypi",
+      "command": "ruff",
+      "description": "Check Python code",
+      "example": "ruff check ."
+    },
+    {
+      "package": "uv",
+      "origin": "new",
+      "method": "pypi",
+      "command": "uv",
+      "description": "Manage Python environments",
+      "example": "uv venv"
+    }
   ],
   "Data": [
-    ["libimage-exiftool-perl","both","apt","exiftool","Read media metadata","exiftool photo.jpg"],
-    ["jq","reference","apt","jq","Format and filter JSON","jq . data.json"]
+    {
+      "package": "libimage-exiftool-perl",
+      "origin": "both",
+      "method": "apt",
+      "command": "exiftool",
+      "description": "Read media metadata",
+      "example": "exiftool photo.jpg"
+    },
+    {
+      "package": "jq",
+      "origin": "reference",
+      "method": "apt",
+      "command": "jq",
+      "description": "Format and filter JSON",
+      "example": "jq . data.json"
+    }
   ],
   "Desktop": [
-    ["obsidian","reference","flatpak","Obsidian","Write linked Markdown notes","flatpak run md.obsidian.Obsidian"],
-    ["keepassxc","reference","apt","keepassxc","Organize a local password vault","keepassxc"]
+    {
+      "package": "obsidian",
+      "origin": "reference",
+      "method": "flatpak",
+      "command": "Obsidian",
+      "description": "Write linked Markdown notes",
+      "example": "flatpak run md.obsidian.Obsidian"
+    },
+    {
+      "package": "keepassxc",
+      "origin": "reference",
+      "method": "apt",
+      "command": "keepassxc",
+      "description": "Organize a local password vault",
+      "example": "keepassxc"
+    }
   ],
   "Kali": [
-    ["flameshot","ours","apt","flameshot","Capture part of the screen","flameshot gui"],
-    ["libreoffice","ours","apt","libreoffice","Write reports and spreadsheets","libreoffice --writer"],
-    ["alacritty","ours","apt","alacritty","Open a terminal","alacritty"],
-    ["fonts-firacode","ours","apt","Fira Code","Choose a coding font","fc-match 'Fira Code'"]
+    {
+      "package": "flameshot",
+      "origin": "ours",
+      "method": "apt",
+      "command": "flameshot",
+      "description": "Capture part of the screen",
+      "example": "flameshot gui"
+    },
+    {
+      "package": "libreoffice",
+      "origin": "ours",
+      "method": "apt",
+      "command": "libreoffice",
+      "description": "Write reports and spreadsheets",
+      "example": "libreoffice --writer"
+    },
+    {
+      "package": "alacritty",
+      "origin": "ours",
+      "method": "apt",
+      "command": "alacritty",
+      "description": "Open a terminal",
+      "example": "alacritty"
+    },
+    {
+      "package": "fonts-firacode",
+      "origin": "ours",
+      "method": "apt",
+      "command": "Fira Code",
+      "description": "Choose a coding font",
+      "example": "fc-match 'Fira Code'"
+    }
   ],
   "MCP": [
-    ["mcp-server-time","new","pypi","mcp-server-time","Convert times across zones","mcp-server-time --help"]
+    {
+      "package": "mcp-server-time",
+      "origin": "new",
+      "method": "pypi",
+      "command": "mcp-server-time",
+      "description": "Convert times across zones",
+      "example": "mcp-server-time --help"
+    }
   ]
 }

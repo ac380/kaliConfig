@@ -1,12 +1,64 @@
-"""Catalog edits for install.sh. No package manager calls."""
+"""Read and validate the repository app catalog."""
 
-import argparse
 import json
 import re
 from pathlib import Path
 
 PATH = Path(__file__).with_name("catalog.json")
 METHODS = ("apt", "pypi", "source", "flatpak")
+
+
+FIELDS = {"package", "origin", "method", "command", "description", "example", "version"}
+SECTIONS = ("Terminal", "Development", "Data", "Desktop", "Kali", "MCP")
+
+
+def load():
+    try:
+        data = json.loads(PATH.read_text())
+    except (OSError, json.JSONDecodeError) as error:
+        raise SystemExit(f"{PATH.name}: {error}") from None
+    if not isinstance(data, dict) or set(data) != set(SECTIONS):
+        raise SystemExit(
+            f"{PATH.name} must contain these sections: {', '.join(SECTIONS)}"
+        )
+    catalog = {}
+    for section, entries in data.items():
+        if not isinstance(entries, list):
+            raise SystemExit(f"{section} must be a list of apps")
+        rows = catalog[section] = []
+        for number, app in enumerate(entries, 1):
+            where = f"{PATH.name} / {section} / entry {number}"
+            if not isinstance(app, dict) or not {"package", "method"} <= app.keys():
+                raise SystemExit(f"{where} requires package and method")
+            unknown = app.keys() - FIELDS
+            if unknown:
+                raise SystemExit(
+                    f"{where} has unknown fields: {', '.join(sorted(unknown))}"
+                )
+            if not all(isinstance(v, str) and v.strip() for v in app.values()):
+                raise SystemExit(f"{where} requires nonempty strings")
+            package = app["package"]
+            method = app["method"]
+            command = app.get("command", package)
+            origin = app.get("origin", "new")
+            if origin not in ("ours", "reference", "both", "new"):
+                raise SystemExit(f"{where} has invalid origin")
+            example = (
+                "flatpak run " + package if method == "flatpak" else command + " --help"
+            )
+            row = [
+                package,
+                origin,
+                method,
+                command,
+                app.get("description", package),
+                app.get("example", example),
+            ]
+            if "version" in app:
+                row.append(app["version"])
+            rows.append(row)
+    validate(catalog)
+    return catalog
 
 
 def pin(row):
@@ -18,10 +70,6 @@ def validate(catalog):
     commands = set()
     for section, rows in catalog.items():
         for row in rows:
-            if len(row) not in (6, 7) or not all(
-                isinstance(x, str) and x.strip() for x in row
-            ):
-                raise SystemExit(f"Invalid catalog entry in {section}")
             key, _, method, command, _, _ = row[:6]
             if method not in METHODS or not re.fullmatch(
                 r"[a-zA-Z0-9][a-zA-Z0-9.+_-]*", key
@@ -63,62 +111,3 @@ def spec(row):
         return row[0]
     separator = {"apt": "=", "flatpak": "@"}.get(row[2], "==")
     return row[0] + separator + version
-
-
-def edit(argv, catalog, tools, page):
-    parser = argparse.ArgumentParser(prog="./install.sh " + argv[0])
-    parser.add_argument("app")
-    if argv[0] == "add":
-        parser.add_argument("--method", choices=METHODS, default="apt")
-        parser.add_argument("--section", choices=catalog)
-        parser.add_argument("--command")
-        parser.add_argument("--description")
-        parser.add_argument("--example")
-        parser.add_argument("--version")
-    elif argv[0] == "pin":
-        parser.add_argument("version")
-    args = parser.parse_args(argv[1:])
-    key = args.app
-    if argv[0] == "add":
-        if key in tools:
-            parser.error(
-                f"{key} already exists. Use ./install.sh pin to change its version."
-            )
-        gui = args.method == "flatpak"
-        section = args.section or ("Desktop" if gui else "Terminal")
-        command = args.command or key
-        example = "flatpak run " + key if gui else command + " --help"
-        row = [
-            key,
-            "new",
-            args.method,
-            command,
-            args.description or key,
-            args.example or example,
-        ]
-        if args.version is not None:
-            row.append(args.version)
-        catalog[section].append(row)
-    else:
-        if key not in tools:
-            parser.error(f"Unknown app {key}")
-        row = tools[key]
-        row[6:] = [args.version] if argv[0] == "pin" else []
-    validate(catalog)
-    # Keep one entry per line so adding a tool makes a small diff.
-    blocks = []
-    for name, rows in catalog.items():
-        entries = ",\n".join(
-            "    " + json.dumps(r, separators=(",", ":"), ensure_ascii=False)
-            for r in rows
-        )
-        blocks.append(f"  {json.dumps(name)}: [\n{entries}\n  ]")
-    picker = page()
-    temp = PATH.with_suffix(".tmp")
-    temp.write_text("{\n" + ",\n".join(blocks) + "\n}\n")
-    temp.replace(PATH)
-    (PATH.parent.parent / "comparison.html").write_text(picker)
-    desktop = " --desktop" if row in catalog["Desktop"] + catalog["Kali"] else ""
-    print(
-        f"Saved {spec(row)}. Preview with ./install.sh{desktop} --tools {key} --dry-run"
-    )

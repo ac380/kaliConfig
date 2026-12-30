@@ -20,8 +20,7 @@ BIN = HOME / ".local/bin"
 BASE = "ca-certificates python3-venv git tmux zsh curl unzip".split()
 KALI_GUI = "i3-wm i3blocks i3status rofi xfce4-terminal thunar dunst x11-xserver-utils fonts-dejavu-core".split()
 OBSIDIAN = "md.obsidian.Obsidian"
-CATALOG = json.loads(catalog.PATH.read_text())
-catalog.validate(CATALOG)
+CATALOG = catalog.load()
 TOOLS = {app[0]: app for apps in CATALOG.values() for app in apps}
 TIME = "mcp-server-time"
 
@@ -244,12 +243,7 @@ def select(mode, sections, tools, mcp, distro):
 
 
 def main():
-    if len(sys.argv) > 1 and sys.argv[1] in ("add", "pin", "unpin"):
-        return catalog.edit(sys.argv[1:], CATALOG, TOOLS, page)
-    parser = argparse.ArgumentParser(
-        description=__doc__,
-        epilog="Manage apps with ./install.sh add --help, pin APP VERSION or unpin APP.",
-    )
+    parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument(
         "--server", "--headless", dest="mode", action="store_const", const="server"

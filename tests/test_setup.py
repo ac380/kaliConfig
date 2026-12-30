@@ -111,7 +111,7 @@ class Installer(unittest.TestCase):
 
         self.assertNotIn("i3-wm", run("--dry-run", "--server"))
         self.assertIn("obsidian", run("--dry-run", "--desktop"))
-        self.assertEqual(run("--catalog"), (ROOT / "comparison.html").read_text())
+        self.assertEqual(run("--catalog"), s.page())
 
     def simulate(self, distro, argv, fail=False):
         with tempfile.TemporaryDirectory() as tmp:
