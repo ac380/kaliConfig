@@ -1,0 +1,40 @@
+Hacking Lab
+Copyright 2026 Cody Zacharias
+https://github.com/haccer/hacking-lab
+
+Made for the Xen Cyber Academy
+https://xen.world/academy
+
+
+Things in this repo that other people made
+------------------------------------------
+
+Fonts inside theme/home.html, under the SIL Open Font License 1.1.
+The full license is in licenses/OFL-1.1.txt.
+
+  Inter Tight    Copyright 2022 The Inter Project Authors (https://github.com/rsms/inter-tight)
+  Inter          Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)
+  IBM Plex Mono  Copyright © 2017 IBM Corp. with Reserved Font Name "Plex"
+
+Logos inside theme/home.html that come from open source projects:
+
+  Simple Icons   CC0 1.0         https://github.com/simple-icons/simple-icons
+  Juice Shop     MIT             https://github.com/juice-shop/juice-shop
+                 Copyright (c) 2014-2026 Bjoern Kimminich & the OWASP Juice Shop contributors
+  pwn.college    BSD 2-Clause    https://github.com/pwncollege/dojo
+                 Copyright (c) 2022, Arizona Board of Regents
+  OSV            Apache 2.0      https://github.com/google/osv.dev
+  BloodHound     Apache 2.0      https://github.com/SpecterOps/BloodHound
+  CyberChef      Apache 2.0      https://github.com/gchq/CyberChef
+  GTFOBins       GPL 3.0         https://github.com/GTFOBins/GTFOBins.github.io
+  LOLBAS         GPL 3.0         https://github.com/LOLBAS-Project/LOLBAS
+  WADComs        GPL 3.0         https://github.com/WADComs/WADComs.github.io
+  MobSF          GPL 3.0         https://github.com/MobSF/Mobile-Security-Framework-MobSF
+
+Every other logo and site icon in theme/home.html belongs to the site it links
+to, and is there only to label that link. Xen isn't connected to those sites.
+
+"Xen", "Xen Cyber Academy" and the Xen logo are names and marks of Xen LLC.
+
+The tools that setup.sh installs aren't part of this repo. Each one is
+downloaded from its own makers and has its own license.

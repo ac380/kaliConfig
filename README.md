@@ -1,6 +1,6 @@
 # kaliConfig v2
 
-A workstation installer for Kali, Ubuntu and Debian. The v2 installer sets up desktop preferences, terminal utilities and development tools. Use `./install.sh` for both installation and updates.
+A workstation installer for Kali, Ubuntu and Debian. The v2 installer sets up desktop preferences, terminal utilities and development tools. Run `./install.sh` to install and `./install.sh update` to update.
 
 The visual installer, server detection and grouped tool menu take inspiration from [haccer/hacking-lab on GitHub](https://github.com/haccer/hacking-lab). [View the original installer screenshot](https://github.com/haccer/hacking-lab/blob/HEAD/assets/screenshots/installer.webp).
 
@@ -25,6 +25,19 @@ Run the installer as your regular user. It shows the plan before making changes 
 ```sh
 ./install.sh
 ```
+
+### Update an existing installation
+
+Run these commands from the checkout. The first previews the local catalog without pulling or installing anything. The second fast-forwards the current tracking branch, reloads the installer, and shows the update plan for confirmation.
+
+```sh
+./install.sh update --dry-run
+./install.sh update
+```
+
+Use `./install.sh update --local` to use your current files without a Git pull, including uncommitted catalog edits. Normal updates stop on a dirty checkout or a diverged branch. To get this command on older v2 checkouts, run `git pull --ff-only` once first.
+
+The installer remembers the desktop or server profile, selected sections and individual apps in `~/.local/share/kaliconfig/choices.json`. Choices are additive. Updates include new entries in remembered sections, skip removed catalog entries, respect pins, and leave unrelated OS packages alone. Prior versions supply the recorded app list on the first update because their original section choices were never saved. An update does not repeat optional Kali package removal. Use `--server` for a terminal-only update.
 
 ### Preview without installing
 
@@ -57,10 +70,10 @@ Press Enter to accept the defaults for your system. Explicit `--section` or `--t
 | Profile | Default setup |
 | --- | --- |
 | Server on all supported distributions | Terminal, Development and Data, including rlwrap and jq. No desktop apps. |
-| Ubuntu and Debian desktop | The same CLI tools plus Obsidian, KeePassXC, Fastfetch and the native launcher. Keeps the current desktop environment. |
+| Ubuntu and Debian desktop | The same CLI tools plus Obsidian, KeePassXC, Fastfetch and the top-bar Apps menu on GNOME. Keeps the current desktop environment. |
 | Kali desktop | The same CLI tools and desktop apps plus i3, i3blocks, Rofi, Thunar, Alacritty, Flameshot, Dunst, Fira Code and LibreOffice. |
 
-The shared `Desktop` section installs KeePassXC through apt and Obsidian from Flathub. The installer adds Flathub for the current user, installs or updates Obsidian, and records the Flatpak commit in the library. Sign out and back in if the launcher hasn't appeared yet.
+The shared `Desktop` section installs KeePassXC through apt and Obsidian from Flathub. The installer adds Flathub for the current user, installs or updates Obsidian, and records the Flatpak commit in the library. Sign out and back in to load the GNOME Apps menu.
 
 Kali desktop mode always adds the alternate i3 session, i3blocks, Rofi, Thunar and Dunst. The `Kali` section adds Alacritty, Flameshot, Fira Code and LibreOffice. Select i3 at login to try it. To preview just the shared desktop apps, run `./install.sh --desktop --section Desktop --dry-run`.
 
@@ -86,7 +99,7 @@ APT runs first. If the combined install fails, the installer retries prerequisit
 
 WSL uses the terminal profile even with WSLg. Detection checks the kernel and WSL environment variables. Use a regular user inside the Linux distribution. Native ARM64 hosts use distro packages for their own CPU, and GitHub downloads recognize both `arm64` and `aarch64`. Individual projects must publish compatible assets or support native builds.
 
-## Desktop appearance and launcher
+## Desktop appearance and GNOME Apps menu
 
 ![Tide, Dusk and Orbit wallpaper previews](docs/wallpapers.jpg)
 
@@ -100,9 +113,18 @@ Desktop installs create three 3840 × 2160 wallpapers in `~/Pictures/kaliConfig`
 ./install.sh --restore-appearance
 ```
 
-![Native launcher showing the Development category with a sample inventory](docs/launcher.png)
+### Apps menu
 
-- **Applications** — Search for **kaliConfig · Applications** or run `kcapps` in a new shell. Choose a section to filter the GTK launcher. Click Open to start a GUI app or Help to read a command's help in a terminal. The launcher never runs example text. Desktop installs rebuild its inventory from the catalog and recorded installations. The supplied i3 config binds Super+A to the launcher.
+On GNOME, log out and back in after installing. Open **Apps** in the top bar. The left column lists the installed catalog sections. Select a category to see its applications on the right. GUI entries open directly, and CLI entries show a description, an example and help, then leave your normal shell open. Other Apps keeps the rest of the system applications accessible.
+
+The installer enables the distribution's GNOME Apps Menu extension and generates the per-user GNOME menu from installed catalog entries. An existing custom menu is backed up as `~/.config/menus/gnome-applications.menu.before-kaliconfig`. The app grid is left alone.
+
+GNOME 50 gets the original [hacking-lab menu styling](https://github.com/haccer/hacking-lab/tree/ac147c5c5f169675988bacb959659eb233770e8a3130a7eccf58c511139baab4/theme/menu) by Cody Zacharias, included under [Apache 2.0](workstation/menu/LICENSE) with its [notice](workstation/menu/NOTICE). Other supported GNOME versions use the stock menu. The upstream styling extension declares support for GNOME 50 only. Use `--no-theme` on first install for the plain menu. Restoring appearance disables the styling and retains the categorized menu.
+
+XFCE and i3 keep their own menus. There is no separate launcher window. A desktop install or update removes the previous generated GTK launcher shortcuts and its supplied i3 key binding. The offline HTML library remains available with `kc`.
+
+### Theme details
+
 - **Appearance** — GNOME gets dark styling, Papirus icons, title-bar buttons, fonts, wallpaper and dock sizing where supported. XFCE uses its own theme, window and wallpaper settings. The supplied i3 config loads the selected wallpaper on startup. Existing i3 configs stay intact.
 - **Terminal** — Open **kaliConfig · Night Terminal** for the custom palette. The theme also colors the default GNOME Terminal profile where available. Desktop installs include Fastfetch from GitHub by default. Run `fastfetch` in a new shell for the KC logo.
 - **Firefox** — The theme sets the searchable offline library as the homepage for existing Firefox profiles in the current account. Restart Firefox to see it. On a fresh machine, launch Firefox once to create a profile, close it and rerun `./install.sh --look tide`. A separate Firefox Home shortcut is also available.

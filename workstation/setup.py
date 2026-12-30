@@ -13,7 +13,9 @@ from pathlib import Path
 
 import catalog
 import github_apps
+import gnome_menu
 import jobs
+import updates
 import desktop
 import wallpapers
 from display import banner, tint
@@ -190,9 +192,12 @@ def publish(profile, versions):
             name: [row for row in apps if row[0] in versions]
             for name, apps in CATALOG.items()
         }
-        desktop.launcher(
-            HOME, DATA, {name: rows for name, rows in groups.items() if rows}
-        )
+        desktop.shortcuts(HOME, DATA)
+        if gnome_menu.supported():
+            gnome_menu.generate(
+                HOME, DATA, {name: rows for name, rows in groups.items() if rows}
+            )
+            gnome_menu.extension(gnome_menu.STOCK, True)
     if (DATA / "theme-enabled").exists():
         (HOME / "Pictures/kaliConfig").mkdir(parents=True, exist_ok=True)
         shutil.copyfile(DATA / "index.html", HOME / "Pictures/kaliConfig/index.html")
@@ -257,6 +262,17 @@ def select(mode, sections, tools, mcp, distro):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "action",
+        nargs="?",
+        choices=["update"],
+        help="Fast-forward the checkout and update saved selections",
+    )
+    parser.add_argument(
+        "--local",
+        action="store_true",
+        help="Use update with the current checkout without pulling",
+    )
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument(
         "--server", "--headless", dest="mode", action="store_const", const="server"
@@ -314,6 +330,35 @@ def main():
         help="Keep current appearance and Firefox homepage",
     )
     args = parser.parse_args()
+    if args.local and not args.action:
+        parser.error("--local requires update")
+    if args.action:
+        if (
+            args.section
+            or args.tools is not None
+            or args.mcp
+            or args.replace_kali
+            or args.catalog
+            or args.attach
+            or args.status
+            or args.restore_appearance
+            or args.look
+            or args.mode == "desktop"
+        ):
+            parser.error(
+                "update uses saved selections. Run ./install.sh separately to change them."
+            )
+        if (
+            not (DATA / "choices.json").exists()
+            and not (DATA / "versions.json").exists()
+        ):
+            parser.error("No saved installation. Run ./install.sh first.")
+        if not args.local and not args.dry_run:
+            if jobs.active():
+                raise SystemExit(
+                    "Installation already running. Use ./install.sh --attach."
+                )
+            updates.refresh(HERE.parent, sys.argv[1:])
     if args.restore_appearance or args.look:
         if args.dry_run:
             parser.error("Appearance commands cannot be combined with --dry-run")
@@ -327,6 +372,11 @@ def main():
         print(page(), end="")
         return
     distro = platform.freedesktop_os_release()["ID"]
+    if args.action:
+        args.mode, args.tools = updates.selection(
+            DATA, CATALOG, distro, args.mode == "server" or wsl(os.environ)
+        )
+        args.no_theme = args.no_theme or not (DATA / "theme-enabled").exists()
     mode = args.mode or detect(
         os.environ, Path("/etc/X11/default-display-manager").exists()
     )
@@ -362,6 +412,8 @@ def main():
         packages.append("golang-go")
     if mode == "desktop":
         packages.extend(["xdg-utils", *desktop.PACKAGES])
+        if gnome_menu.supported():
+            print("  GNOME Apps Menu · log out and back in after installing")
         if distro == "kali":
             packages.extend(KALI_GUI)
     if any(TOOLS[k][2] == "flatpak" for k in selected):
@@ -382,7 +434,7 @@ def main():
             print(f"  {method:8} " + " ".join(names))
     if mode == "desktop" and not args.no_theme:
         print("  Desktop theme, wallpaper and Firefox homepage (--no-theme to skip)")
-    cleanup = duplicates(selected) if distro == "kali" else []
+    cleanup = duplicates(selected) if distro == "kali" and not args.action else []
     if cleanup:
         print("  Matching system packages: " + ", ".join(cleanup))
         if interactive and not args.replace_kali:
@@ -415,11 +467,16 @@ def main():
             "--foreground",
             "--yes",
             "--" + mode,
-            "--tools",
-            ",".join(selected),
             "--jobs",
             str(args.jobs),
         ]
+        if args.tools is not None:
+            flags.extend(["--tools", ",".join(selected)])
+        else:
+            for section in args.section or defaults(mode, distro):
+                flags.extend(["--section", section])
+            if args.mcp:
+                flags.append("--mcp")
         if args.no_theme:
             flags.append("--no-theme")
         if args.replace_kali:
@@ -445,6 +502,16 @@ def main():
     def worker(key):
         if key == "Packages":
             run("sudo", "apt-get", "update")
+            if mode == "desktop" and gnome_menu.supported():
+                split = "gnome-shell-extension-apps-menu"
+                available = subprocess.run(
+                    ["apt-cache", "show", split], capture_output=True
+                )
+                packages.append(
+                    split
+                    if available.returncode == 0 and available.stdout
+                    else "gnome-shell-extensions"
+                )
             install = (
                 "sudo",
                 "apt-get",
@@ -468,6 +535,10 @@ def main():
         elif key == "Settings":
             configure(mode, TIME in progress.state["done"], distro)
         elif key == "Library":
+            sections = (
+                [] if args.tools is not None else args.section or defaults(mode, distro)
+            )
+            updates.remember(DATA, mode, sections, selected)
             publish(profile, versions)
         elif key == "Appearance":
             marker = DATA / "theme-enabled"

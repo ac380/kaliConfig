@@ -8,9 +8,10 @@ import subprocess
 from pathlib import Path
 
 import wallpapers
+import gnome_menu
 
 HERE = Path(__file__).parent
-PACKAGES = "python3-gi gir1.2-gtk-3.0 librsvg2-common papirus-icon-theme xterm feh gsettings-desktop-schemas".split()
+PACKAGES = "python3-gi gir1.2-gdkpixbuf-2.0 librsvg2-common papirus-icon-theme xterm feh gsettings-desktop-schemas".split()
 LOGO = """  ██   ██   ▄████
   ██  ██   ██
   █████    ██
@@ -19,12 +20,11 @@ LOGO = """  ██   ██   ▄████
 """
 
 
-def launcher(home, data, groups):
+def shortcuts(home, data):
     apps = home / ".local/share/applications"
     apps.mkdir(parents=True, exist_ok=True)
-    for name in ("launcher.py", "icon.svg"):
-        shutil.copyfile(HERE / name, data / name)
-    (data / "launcher.json").write_text(json.dumps(groups))
+    gnome_menu.migrate(home, data)
+    shutil.copyfile(HERE / "icon.svg", data / "icon.svg")
 
     def entry(key, name, command):
         path = apps / f"kaliconfig-{key}.desktop"
@@ -35,12 +35,6 @@ def launcher(home, data, groups):
                 f"[Desktop Entry]\nType=Application\nName={name}\nExec={command}\nIcon={data}/icon.svg\nCategories=Utility;\n"
             )
 
-    for group in ("All", *groups):
-        entry(
-            group,
-            "kaliConfig · " + ("Applications" if group == "All" else group),
-            f'/usr/bin/python3 "{data}/launcher.py" {group}',
-        )
     entry(
         "TerminalWindow",
         "kaliConfig · Night Terminal",
@@ -139,6 +133,7 @@ def appearance(home, data, name):
     folder = home / "Pictures/kaliConfig"
     page = folder / "index.html"
     if restore:
+        gnome_menu.style(False)
         firefox(home, page, old["firefox"], True)
         for item, val in old["settings"].items():
             setting(old["settings"], *json.loads(item), val, True)
@@ -147,7 +142,7 @@ def appearance(home, data, name):
             subprocess.run(["xsetroot", "-solid", "#101421"])
         file.unlink()
         return
-    if not (data / "launcher.json").exists():
+    if not (data / "index.html").exists():
         raise SystemExit("Run a desktop install before choosing an appearance.")
     wallpapers.render(folder)
     image = folder / (name + ".png")
@@ -215,6 +210,7 @@ def appearance(home, data, name):
         if os.getenv("I3SOCK") and shutil.which("feh"):
             subprocess.run(["feh", "--no-fehbg", "--bg-fill", image], check=True)
         firefox(home, page, old["firefox"], False)
+        gnome_menu.style(True)
     finally:
         tmp = file.with_suffix(".tmp")
         tmp.write_text(json.dumps(old, indent=2))

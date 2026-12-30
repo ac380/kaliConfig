@@ -1,0 +1,7 @@
+{
+  "uuid": "hacking-lab-menu@xen.world",
+  "name": "Hacking Lab menu",
+  "description": "Gives GNOME's Apps Menu the lab's look: an icon for each category, and what each tool does.",
+  "url": "https://github.com/haccer/hacking-lab",
+  "shell-version": ["50"]
+}

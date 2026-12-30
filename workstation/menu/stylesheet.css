@@ -1,0 +1,57 @@
+/* The Apps menu. Everything is under .lab-menu, so no other menu changes. */
+.lab-menu {
+    background-color: #101017;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 16px;
+    padding: 8px;
+    font-size: 0.92em;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+.lab-menu .apps-menu {
+    width: 384px;
+    margin-left: 7px;
+    padding-left: 7px;
+    border-left: 1px solid rgba(255, 255, 255, 0.08);
+}
+.lab-menu .popup-menu-item {
+    border-radius: 9px;
+    margin: 0;
+    color: #ffffff;
+    background-color: transparent;
+    transition-duration: 120ms;
+}
+.lab-menu .lab-category {
+    min-width: 176px;
+    padding: 4px 9px 4px 7px;
+    margin-bottom: 2px;
+    spacing: 9px;
+    color: rgba(255, 255, 255, 0.78);
+}
+.lab-menu .lab-star {
+    color: #ffc24a;
+    padding: 3px;
+}
+.lab-menu .lab-app {
+    padding: 5px 9px 5px 8px;
+    margin-bottom: 1px;
+    spacing: 10px;
+}
+.lab-menu .lab-name { font-weight: 600; }
+.lab-menu .lab-about {
+    font-size: 0.88em;
+    color: rgba(255, 255, 255, 0.64);
+}
+.lab-menu .popup-menu-item:hover,
+.lab-menu .popup-menu-item:focus,
+.lab-menu .popup-menu-item:selected {
+    background-color: rgba(255, 255, 255, 0.09);
+    color: #ffffff;
+}
+.lab-menu .lab-chosen,
+.lab-menu .lab-chosen:hover,
+.lab-menu .lab-chosen:focus,
+.lab-menu .lab-chosen:selected {
+    background-color: rgba(151, 120, 255, 0.30);
+    color: #ffffff;
+    font-weight: 600;
+}

@@ -97,7 +97,6 @@ class Sessions(unittest.TestCase):
         user = folder / "user.js"
         user.write_text("// keep")
         (home / "index.html").write_text("home")
-        (home / "launcher.json").write_text("{}")
         (home / "Pictures/kaliConfig").mkdir(parents=True)
         with (
             patch.object(s.wallpapers, "render"),
